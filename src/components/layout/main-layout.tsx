@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion, type Variants } from 'framer-motion';
 import { X, LayoutDashboard, ShoppingCart, ListChecks, Users, Clock, Bell, User, Shield, LogOut, ShoppingBag } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { cn } from '@/lib/utils';
@@ -20,11 +20,37 @@ const navItems = [
   { to: '/profile', icon: User, label: 'Profile' },
 ];
 
+/** Going deeper (list to its detail) slides in from the right, going back from the left, siblings fade up. */
+const pageVariants: Variants = {
+  enter: (direction: number) => ({
+    opacity: 0,
+    x: direction * 28,
+    y: direction === 0 ? 14 : 0,
+  }),
+  center: { opacity: 1, x: 0, y: 0 },
+  exit: (direction: number) => ({
+    opacity: 0,
+    x: direction * -18,
+    y: direction === 0 ? -8 : 0,
+  }),
+};
+
+function routeDepth(pathname: string) {
+  return pathname.split('/').filter(Boolean).length;
+}
+
 export function MainLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { user, logout } = useAuth();
   const location = useLocation();
   const isAdmin = user?.role === 'admin';
+
+  const depth = routeDepth(location.pathname);
+  const previousDepth = useRef(depth);
+  const direction = Math.sign(depth - previousDepth.current);
+  useEffect(() => {
+    previousDepth.current = depth;
+  }, [depth]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -127,12 +153,14 @@ export function MainLayout() {
       {/* Main Content */}
       <main className="lg:ml-72 min-h-screen pb-28 lg:pb-0">
         <div className="p-4 md:p-6 lg:p-8 lg:pl-5 max-w-7xl mx-auto">
-          <AnimatePresence mode="wait" initial={false}>
+          <AnimatePresence mode="wait" initial={false} custom={direction}>
             <motion.div
               key={location.pathname}
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
+              custom={direction}
+              variants={pageVariants}
+              initial="enter"
+              animate="center"
+              exit="exit"
               transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
             >
               <Outlet />

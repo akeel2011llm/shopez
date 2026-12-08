@@ -16,8 +16,9 @@
 // The price the shopper types is parsed by `parseBhd`, which rejects an
 // ambiguous amount instead of guessing. "0.650" is 650 fils, never 650 dinars.
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion';
 import {
   ChevronLeft, ChevronDown, CheckCircle2, XCircle, AlertTriangle, SkipForward,
   Package, ArrowRight, RotateCcw, MessageSquare, Loader2
@@ -187,6 +188,9 @@ function PurchaseDialog({
   );
 }
 
+/** How far, in px, a card must be dragged sideways to count as a decision. */
+const SWIPE_DISTANCE = 96;
+
 function ShopperProductCard({
   item, busy, problem, canRecord, onStatusChange, onPurchase,
 }: {
@@ -198,8 +202,52 @@ function ShopperProductCard({
   onPurchase: (item: ShoppingListItem) => void;
 }) {
   const isPending = item.status === 'pending';
+  const canSwipe = isPending && canRecord && !busy;
+
+  const x = useMotionValue(0);
+  const buyOpacity = useTransform(x, [0, SWIPE_DISTANCE], [0, 1]);
+  const skipOpacity = useTransform(x, [-SWIPE_DISTANCE, 0], [1, 0]);
+
+  // Only pop the status icon when the status changes after mount, not for
+  // items that were already settled when the page loaded.
+  const statusOnMount = useRef(item.status);
+  const statusChanged = statusOnMount.current !== item.status;
+
+  function handleDragEnd(_event: unknown, info: PanInfo) {
+    if (info.offset.x > SWIPE_DISTANCE) onPurchase(item);
+    else if (info.offset.x < -SWIPE_DISTANCE) onStatusChange(item.id, 'skipped');
+  }
 
   return (
+    <div className="relative rounded-2xl">
+      {canSwipe && (
+        <div aria-hidden="true" className="absolute inset-0 overflow-hidden rounded-2xl">
+          <motion.div
+            style={{ opacity: buyOpacity }}
+            className="absolute inset-0 flex items-center justify-start gap-2 bg-success-100 pl-5 text-sm font-semibold text-success-700"
+          >
+            <CheckCircle2 className="w-6 h-6" />
+            Bought
+          </motion.div>
+          <motion.div
+            style={{ opacity: skipOpacity }}
+            className="absolute inset-0 flex items-center justify-end gap-2 bg-muted pr-5 text-sm font-semibold text-muted-foreground"
+          >
+            Skip
+            <SkipForward className="w-6 h-6" />
+          </motion.div>
+        </div>
+      )}
+      <motion.div
+        style={{ x, touchAction: 'pan-y' }}
+        drag={canSwipe ? 'x' : false}
+        dragConstraints={{ left: 0, right: 0 }}
+        dragElastic={0.45}
+        dragSnapToOrigin
+        onDragEnd={handleDragEnd}
+        whileDrag={{ scale: 1.01 }}
+        className="relative"
+      >
     <Card className={cn(
       'overflow-hidden transition-all',
       item.status === 'purchased' && 'border-success-200 bg-success-50/50',
@@ -254,13 +302,19 @@ function ShopperProductCard({
             )}
           </div>
 
-          <div className="shrink-0">
+          <motion.div
+            key={item.status}
+            className="shrink-0"
+            initial={statusChanged ? { scale: 0.3, rotate: -25, opacity: 0 } : false}
+            animate={{ scale: 1, rotate: 0, opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 460, damping: 14 }}
+          >
             {busy && <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />}
             {!busy && item.status === 'purchased' && <CheckCircle2 className="w-6 h-6 text-success-700" />}
             {!busy && item.status === 'unavailable' && <XCircle className="w-6 h-6 text-accent" />}
             {!busy && item.status === 'substituted' && <AlertTriangle className="w-6 h-6 text-warning" />}
             {!busy && item.status === 'skipped' && <SkipForward className="w-6 h-6 text-muted-foreground" />}
-          </div>
+          </motion.div>
         </div>
 
         {problem && <p className="text-sm text-accent mt-3">{problem}</p>}
@@ -302,6 +356,12 @@ function ShopperProductCard({
           </div>
         )}
 
+        {canSwipe && (
+          <p className="mt-2 text-center text-xs text-muted-foreground lg:hidden">
+            Swipe right to buy, left to skip
+          </p>
+        )}
+
         {!isPending && canRecord && (
           <div className="mt-3 pt-3 border-t border-border">
             <button
@@ -316,6 +376,8 @@ function ShopperProductCard({
         )}
       </CardContent>
     </Card>
+      </motion.div>
+    </div>
   );
 }
 
