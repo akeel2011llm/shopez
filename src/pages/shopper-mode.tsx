@@ -26,6 +26,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
+import { Celebrate } from '@/components/ui/celebrate';
 import { cn, formatBHD } from '@/lib/utils';
 import { parseBhd, filsToBhd, type MoneyFailureReason } from '@/lib/money';
 import { useAsync } from '@/lib/use-async';
@@ -493,6 +494,7 @@ export function ShopperModePage() {
 
       {allDone && (
         <div className="mx-4 mt-4 p-4 rounded-xl bg-success-50 border border-success-200 text-center">
+          <Celebrate />
           <CheckCircle2 className="w-10 h-10 text-success-700 mx-auto mb-2" />
           <h3 className="font-semibold text-success-700">Every item is dealt with</h3>
           <p className="text-sm text-success-700 mt-1">Total spent: {formatBHD(runningTotal)}</p>

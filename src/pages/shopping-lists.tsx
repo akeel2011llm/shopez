@@ -24,6 +24,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHero } from '@/components/ui/page-hero';
+import { celebrate } from '@/components/ui/celebrate';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
@@ -584,6 +585,7 @@ export function ShoppingListDetailPage() {
     try {
       await setListStatus(theList.id, status);
       list.reload();
+      if (status === 'completed') celebrate();
     } catch (e) {
       setProblem((e as Error).message);
     }
@@ -601,44 +603,51 @@ export function ShoppingListDetailPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="flex items-start gap-3">
-        <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Back to Lists" onClick={() => navigate('/lists')}>
-          <ChevronLeft className="w-5 h-5" />
-        </Button>
-        <div className="flex-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-2xl font-bold">{theList.name}</h1>
-            <Badge variant={theList.status === 'shopping' ? 'success' : theList.status === 'completed' ? 'default' : 'info'}>
-              {theList.status}
-            </Badge>
-          </div>
-          {theList.description && (
-            <p className="text-sm text-muted-foreground mt-1">{theList.description}</p>
-          )}
-        </div>
-        <div className="flex gap-2 flex-wrap justify-end">
-          {myRole === 'owner' && theList.status !== 'completed' && (
-            <Button variant="outline" size="sm" onClick={() => changeStatus('completed')}>
-              Mark completed
-            </Button>
-          )}
-          {myRole === 'owner' && (
-            <Button variant="outline" size="sm" onClick={destroy}>
-              <Trash2 className="w-4 h-4 mr-1.5" />
-              Delete
-            </Button>
-          )}
-          {(theList.status === 'active' || theList.status === 'draft' || theList.status === 'shopping') && (
-            <Button size="sm" asChild>
-              <Link to={`/shopper/${theList.id}`}>
-                <ShoppingCart className="w-4 h-4 mr-1.5" />
-                Start Shopping
-              </Link>
-            </Button>
-          )}
-        </div>
-      </div>
+      <PageHero
+        art="basket"
+        top={
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2 mb-1 h-11 px-2 text-foreground/80"
+            aria-label="Back to Lists"
+            onClick={() => navigate('/lists')}
+          >
+            <ChevronLeft className="w-5 h-5" />
+            Lists
+          </Button>
+        }
+        eyebrow={
+          <Badge variant={theList.status === 'shopping' ? 'success' : theList.status === 'completed' ? 'default' : 'info'}>
+            {theList.status}
+          </Badge>
+        }
+        title={theList.name}
+        description={theList.description}
+        actions={
+          <>
+            {(theList.status === 'active' || theList.status === 'draft' || theList.status === 'shopping') && (
+              <Button size="sm" asChild>
+                <Link to={`/shopper/${theList.id}`}>
+                  <ShoppingCart className="w-4 h-4 mr-1.5" />
+                  Start Shopping
+                </Link>
+              </Button>
+            )}
+            {myRole === 'owner' && theList.status !== 'completed' && (
+              <Button variant="outline" size="sm" onClick={() => changeStatus('completed')}>
+                Mark completed
+              </Button>
+            )}
+            {myRole === 'owner' && (
+              <Button variant="outline" size="sm" onClick={destroy}>
+                <Trash2 className="w-4 h-4 mr-1.5" />
+                Delete
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {problem && (
         <Card className="border-accent/30 bg-accent/5">
@@ -789,12 +798,23 @@ export function CreateListPage() {
 
   return (
     <div className="max-w-lg mx-auto space-y-6 animate-fade-in">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Back to Lists" onClick={() => navigate('/lists')}>
-          <ChevronLeft className="w-5 h-5" />
-        </Button>
-        <h1 className="text-2xl font-bold">Create Shopping List</h1>
-      </div>
+      <PageHero
+        art="lists"
+        top={
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2 mb-1 h-11 px-2 text-foreground/80"
+            aria-label="Back to Lists"
+            onClick={() => navigate('/lists')}
+          >
+            <ChevronLeft className="w-5 h-5" />
+            Lists
+          </Button>
+        }
+        title="Create Shopping List"
+        description="Name it, then add what you need."
+      />
 
       <Card>
         <CardContent className="p-6 space-y-4">
