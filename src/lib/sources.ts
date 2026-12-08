@@ -205,6 +205,37 @@ export type WorkerStart =
  * failed refresh.
  */
 export async function startWorker(): Promise<WorkerStart> {
+  const viaApi = await startWorkerViaApi();
+  if (viaApi) return viaApi;
+  return startWorkerViaEdgeFunction();
+}
+
+/** The Vercel route. Returns null when it is not there (local dev, or not deployed). */
+async function startWorkerViaApi(): Promise<WorkerStart | null> {
+  try {
+    const { data: session } = await supabase.auth.getSession();
+    const token = session.session?.access_token;
+    if (!token) return { started: false, needsSetup: false, reason: 'You are signed out. Sign in again' };
+
+    const response = await fetch('/api/trigger-worker', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const isJson = response.headers.get('content-type')?.includes('application/json') ?? false;
+    if (!isJson) return null; // SPA fallback HTML or a platform 404: the route is not deployed
+
+    const body = (await response.json().catch(() => null)) as { dispatched?: boolean; reason?: string; error?: string } | null;
+    if (response.ok) {
+      if (body?.dispatched) return { started: true };
+      return { started: false, needsSetup: false, reason: body?.reason ?? 'The worker was not started' };
+    }
+    return { started: false, needsSetup: true, reason: body?.error ?? `The trigger failed (${response.status})` };
+  } catch {
+    return null;
+  }
+}
+
+async function startWorkerViaEdgeFunction(): Promise<WorkerStart> {
   try {
     const { data, error } = await supabase.functions.invoke('trigger-worker', { method: 'POST' });
     if (error) {

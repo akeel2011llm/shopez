@@ -299,9 +299,11 @@ export function AdminSourcesPage() {
                 <ExternalLink className="w-4 h-4" aria-hidden="true" />
               </a>
               <p className="text-xs text-muted-foreground">
-                One-time setup to make this page start it automatically: deploy the <code>trigger-worker</code> Edge
-                Function and set its <code>GITHUB_DISPATCH_TOKEN</code> and <code>GITHUB_REPO</code> secrets in
-                Supabase.
+                One-time setup to make this page start it automatically: add <code>GITHUB_DISPATCH_TOKEN</code> (a
+                fine-grained token with Actions: Read and write), <code>GITHUB_REPO</code> (owner/name) and, if the
+                workflow is not on main, <code>GITHUB_REF</code> to the Vercel project environment variables, then
+                redeploy. The repository also needs the <code>SUPABASE_URL</code> and{' '}
+                <code>SUPABASE_SERVICE_ROLE_KEY</code> Actions secrets.
               </p>
             </CardContent>
           </Card>
