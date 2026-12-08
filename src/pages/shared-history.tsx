@@ -8,9 +8,12 @@
 
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Users, CheckCircle2, Clock, ArrowRight, UserPlus, Loader2, AlertTriangle } from 'lucide-react';
+import { Users, CheckCircle2, Clock, ArrowRight, UserPlus, AlertTriangle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { PageHero } from '@/components/ui/page-hero';
+import { ListSkeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { formatBHD, formatRelativeTime } from '@/lib/utils';
@@ -29,7 +32,7 @@ function Failed({ error, onRetry }: { error: string; onRetry: () => void }) {
           <p className="text-sm font-medium">That did not load</p>
           <p className="text-xs text-muted-foreground mt-0.5 break-words">{error}</p>
         </div>
-        <Button variant="outline" size="sm" onClick={onRetry}>Try again</Button>
+        <Button variant="outline" className="h-11" onClick={onRetry}>Try again</Button>
       </CardContent>
     </Card>
   );
@@ -62,27 +65,26 @@ export function SharedWithMePage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold">Shared With Me</h1>
-        <p className="text-sm text-muted-foreground">Shopping lists other people shared with you</p>
-      </div>
+      <PageHero
+        art="shared"
+        title="Shared with me"
+        description="Shopping lists other people shared with you"
+      />
 
-      {problem && <p className="text-sm text-accent">{problem}</p>}
+      {problem && <p role="alert" className="text-sm text-accent">{problem}</p>}
 
       {invites.error && <Failed error={invites.error} onRetry={invites.reload} />}
 
       {pending.length > 0 && (
         <div>
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-            Pending Invitations
-          </h2>
+          <h2 className="font-display text-lg font-semibold mb-3">Pending invitations</h2>
           <div className="space-y-3">
             {pending.map(invite => (
               <Card key={invite.id} className="border-warning/30 bg-warning/5">
                 <CardContent className="p-4">
                   <div className="flex items-start gap-3">
-                    <div className="p-2 rounded-full bg-warning/10">
-                      <UserPlus className="w-5 h-5 text-warning" />
+                    <div className="w-10 h-10 rounded-xl bg-warning/10 flex items-center justify-center shrink-0">
+                      <UserPlus className="w-5 h-5 text-warning" aria-hidden="true" />
                     </div>
                     <div className="flex-1">
                       <h3 className="font-semibold">A list you were invited to</h3>
@@ -93,10 +95,10 @@ export function SharedWithMePage() {
                         You will see the list, its items and who else is on it once you accept.
                       </p>
                       <div className="flex gap-2 mt-3">
-                        <Button size="sm" disabled={busy === invite.list_id} onClick={() => respond(invite.list_id, true)}>
+                        <Button className="h-11" disabled={busy === invite.list_id} onClick={() => respond(invite.list_id, true)}>
                           Accept
                         </Button>
-                        <Button size="sm" variant="outline" disabled={busy === invite.list_id} onClick={() => respond(invite.list_id, false)}>
+                        <Button className="h-11" variant="outline" disabled={busy === invite.list_id} onClick={() => respond(invite.list_id, false)}>
                           Decline
                         </Button>
                       </div>
@@ -110,16 +112,11 @@ export function SharedWithMePage() {
       )}
 
       <div>
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-          Active Lists
-        </h2>
+        <h2 className="font-display text-lg font-semibold mb-3">Active lists</h2>
         {lists.error ? (
           <Failed error={lists.error} onRetry={lists.reload} />
         ) : lists.loading && shared.length === 0 ? (
-          <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            Loading
-          </div>
+          <ListSkeleton rows={2} label="Loading shared lists" />
         ) : shared.length > 0 ? (
           <div className="space-y-3">
             {shared.map(list => {
@@ -127,12 +124,16 @@ export function SharedWithMePage() {
               const purchased = list.purchased_count ?? 0;
               const progress = count ? Math.round((purchased / count) * 100) : 0;
               return (
-                <Link key={list.id} to={`/shopper/${list.id}`}>
-                  <Card className="hover:shadow-md transition-all">
+                <Link
+                  key={list.id}
+                  to={`/shopper/${list.id}`}
+                  className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Card className="hover:border-primary-300 hover:shadow-md transition-all">
                     <CardContent className="p-4">
                       <div className="flex items-center gap-3">
-                        <div className="p-2 rounded-full bg-primary-100">
-                          <Users className="w-5 h-5 text-primary-600" />
+                        <div className="w-10 h-10 rounded-xl bg-primary-100 text-primary-700 flex items-center justify-center shrink-0">
+                          <Users className="w-5 h-5" aria-hidden="true" />
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -161,9 +162,12 @@ export function SharedWithMePage() {
           </div>
         ) : (
           <Card>
-            <CardContent className="flex flex-col items-center justify-center py-12">
-              <Users className="w-10 h-10 text-muted-foreground/50 mb-3" />
-              <p className="text-sm text-muted-foreground">No shared lists yet</p>
+            <CardContent className="py-8">
+              <EmptyState
+                illustration="shared"
+                title="No shared lists yet"
+                description="Lists other people share with you will appear here."
+              />
             </CardContent>
           </Card>
         )}
@@ -178,26 +182,27 @@ export function HistoryPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold">Shopping History</h1>
-        <p className="text-sm text-muted-foreground">Your completed and archived shopping lists</p>
-      </div>
+      <header>
+        <h1 className="font-display text-3xl font-semibold tracking-tight">Shopping history</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Your completed and archived shopping lists</p>
+      </header>
 
       {lists.error ? (
         <Failed error={lists.error} onRetry={lists.reload} />
       ) : lists.loading && done.length === 0 ? (
-        <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-          <Loader2 className="w-4 h-4 animate-spin" />
-          Loading your history
-        </div>
+        <ListSkeleton rows={3} label="Loading your history" />
       ) : done.length > 0 ? (
         <div className="space-y-3">
           {done.map(list => (
-            <Link key={list.id} to={`/lists/${list.id}`}>
-              <Card className="hover:shadow-md transition-all">
+            <Link
+              key={list.id}
+              to={`/lists/${list.id}`}
+              className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Card className="hover:border-primary-300 hover:shadow-md transition-all">
                 <CardContent className="p-4 flex items-center gap-4">
-                  <div className="p-2 rounded-full bg-primary-100">
-                    <CheckCircle2 className="w-5 h-5 text-primary-700" />
+                  <div className="w-10 h-10 rounded-xl bg-primary-100 text-primary-700 flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <h3 className="font-semibold text-sm">{list.name}</h3>
@@ -210,7 +215,7 @@ export function HistoryPage() {
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="text-sm font-semibold text-primary-600">{formatBHD(list.actual_total ?? 0)}</p>
+                    <p className="font-display text-base font-semibold tabular-nums text-success-700">{formatBHD(list.actual_total ?? 0)}</p>
                     <p className="text-xs text-muted-foreground">actually spent</p>
                   </div>
                 </CardContent>
@@ -220,9 +225,12 @@ export function HistoryPage() {
         </div>
       ) : (
         <Card>
-          <CardContent className="flex flex-col items-center justify-center py-16">
-            <Clock className="w-10 h-10 text-muted-foreground/50 mb-3" />
-            <p className="text-sm text-muted-foreground">No shopping history yet</p>
+          <CardContent className="py-8">
+            <EmptyState
+              illustration="list"
+              title="No shopping history yet"
+              description="Completed lists will be kept here."
+            />
           </CardContent>
         </Card>
       )}
