@@ -28,6 +28,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Celebrate } from '@/components/ui/celebrate';
+import { ListSkeleton } from '@/components/ui/skeleton';
+import { haptic } from '@/lib/haptics';
 import { cn, formatBHD } from '@/lib/utils';
 import { parseBhd, filsToBhd, type MoneyFailureReason } from '@/lib/money';
 import { useAsync } from '@/lib/use-async';
@@ -213,9 +215,25 @@ function ShopperProductCard({
   const statusOnMount = useRef(item.status);
   const statusChanged = statusOnMount.current !== item.status;
 
+  // Tracks which side of the decision threshold the finger is on, so the tick
+  // fires once when it is crossed rather than on every drag frame.
+  const pastThreshold = useRef(false);
+
+  function handleDrag(_event: unknown, info: PanInfo) {
+    const past = Math.abs(info.offset.x) > SWIPE_DISTANCE;
+    if (past && !pastThreshold.current) haptic('tick');
+    pastThreshold.current = past;
+  }
+
   function handleDragEnd(_event: unknown, info: PanInfo) {
-    if (info.offset.x > SWIPE_DISTANCE) onPurchase(item);
-    else if (info.offset.x < -SWIPE_DISTANCE) onStatusChange(item.id, 'skipped');
+    pastThreshold.current = false;
+    if (info.offset.x > SWIPE_DISTANCE) {
+      haptic('success');
+      onPurchase(item);
+    } else if (info.offset.x < -SWIPE_DISTANCE) {
+      haptic('soft');
+      onStatusChange(item.id, 'skipped');
+    }
   }
 
   return (
@@ -244,6 +262,7 @@ function ShopperProductCard({
         dragConstraints={{ left: 0, right: 0 }}
         dragElastic={0.45}
         dragSnapToOrigin
+        onDrag={handleDrag}
         onDragEnd={handleDragEnd}
         whileDrag={{ scale: 1.01 }}
         className="relative"
@@ -397,9 +416,8 @@ export function ShopperModePage() {
 
   if (list.loading || role.loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen gap-2 text-sm text-muted-foreground">
-        <Loader2 className="w-4 h-4 animate-spin" />
-        Loading the list
+      <div className="mx-auto max-w-2xl p-4 pt-8">
+        <ListSkeleton rows={4} label="Loading the list" />
       </div>
     );
   }
@@ -567,10 +585,7 @@ export function ShopperModePage() {
       )}
 
       {items.loading && rows.length === 0 && (
-        <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-          <Loader2 className="w-4 h-4 animate-spin" />
-          Loading the items
-        </div>
+        <ListSkeleton rows={4} label="Loading the items" />
       )}
 
       {!items.loading && totalItems === 0 && !items.error && (

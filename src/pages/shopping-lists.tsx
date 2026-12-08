@@ -18,12 +18,13 @@ import React, { useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
   Plus, Search, Share2, ChevronLeft, Users, Package, CheckCircle2,
-  XCircle, Clock, AlertTriangle, ShoppingCart, Trash2, Loader2, Mail
+  XCircle, Clock, AlertTriangle, ShoppingCart, Trash2, Mail
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHero } from '@/components/ui/page-hero';
+import { ListSkeleton } from '@/components/ui/skeleton';
 import { celebrate } from '@/components/ui/celebrate';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -58,10 +59,7 @@ function Failed({ error, onRetry }: { error: string; onRetry: () => void }) {
 
 function Loading({ label }: { label: string }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-      <Loader2 className="w-4 h-4 animate-spin" />
-      {label}
-    </div>
+    <ListSkeleton rows={3} label={label} />
   );
 }
 

@@ -8,11 +8,12 @@
 
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Users, CheckCircle2, Clock, ArrowRight, UserPlus, Loader2, AlertTriangle } from 'lucide-react';
+import { Users, CheckCircle2, Clock, ArrowRight, UserPlus, AlertTriangle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHero } from '@/components/ui/page-hero';
+import { ListSkeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { formatBHD, formatRelativeTime } from '@/lib/utils';
@@ -115,10 +116,7 @@ export function SharedWithMePage() {
         {lists.error ? (
           <Failed error={lists.error} onRetry={lists.reload} />
         ) : lists.loading && shared.length === 0 ? (
-          <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            Loading
-          </div>
+          <ListSkeleton rows={2} label="Loading shared lists" />
         ) : shared.length > 0 ? (
           <div className="space-y-3">
             {shared.map(list => {
@@ -192,10 +190,7 @@ export function HistoryPage() {
       {lists.error ? (
         <Failed error={lists.error} onRetry={lists.reload} />
       ) : lists.loading && done.length === 0 ? (
-        <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-          <Loader2 className="w-4 h-4 animate-spin" />
-          Loading your history
-        </div>
+        <ListSkeleton rows={3} label="Loading your history" />
       ) : done.length > 0 ? (
         <div className="space-y-3">
           {done.map(list => (

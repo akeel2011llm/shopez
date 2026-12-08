@@ -31,7 +31,7 @@ function RowsSkeleton({ rows }: { rows: number }) {
   return (
     <div className="space-y-2" role="status" aria-label="Loading">
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="h-16 rounded-lg bg-muted animate-pulse" />
+        <div key={i} className="skeleton h-16 rounded-lg" />
       ))}
     </div>
   );

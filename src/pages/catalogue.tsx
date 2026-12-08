@@ -24,6 +24,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHero } from '@/components/ui/page-hero';
+import { ListSkeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { cn, formatRelativeTime } from '@/lib/utils';
@@ -329,10 +330,7 @@ export function CataloguePage() {
           </CardContent>
         </Card>
       ) : offers.loading && rows.length === 0 ? (
-        <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-          <Loader2 className="w-4 h-4 animate-spin" />
-          Loading prices
-        </div>
+        <ListSkeleton rows={4} label="Loading prices" />
       ) : rows.length === 0 ? (
         <Card>
           <CardContent className="py-8">
