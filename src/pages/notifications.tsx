@@ -6,6 +6,7 @@ import { Bell, CheckCircle2, ListChecks, AlertCircle, Tag, Loader2, AlertTriangl
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { PageHero } from '@/components/ui/page-hero';
 import { cn, formatRelativeTime } from '@/lib/utils';
 import { useAsync } from '@/lib/use-async';
 import { listNotifications, markRead, markAllRead } from '@/lib/notifications';
@@ -66,10 +67,11 @@ export function NotificationsPage() {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <header className="flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="font-display text-3xl font-semibold tracking-tight">Notifications</h1>
-          <p className="mt-1 text-sm text-muted-foreground" aria-live="polite">
+      <PageHero
+        art="notifications"
+        title="Notifications"
+        description={
+          <span aria-live="polite">
             {notifications.loading
               ? 'Loading…'
               : notifications.error
@@ -77,15 +79,17 @@ export function NotificationsPage() {
                 : unreadCount === 0
                   ? 'You are all caught up'
                   : `${unreadCount} unread notification${unreadCount !== 1 ? 's' : ''}`}
-          </p>
-        </div>
-        {unreadCount > 0 && (
-          <Button variant="outline" className="h-11 shrink-0" onClick={readAll} disabled={busy}>
-            {busy && <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />}
-            {busy ? 'Marking…' : 'Mark all as read'}
-          </Button>
-        )}
-      </header>
+          </span>
+        }
+        actions={
+          unreadCount > 0 ? (
+            <Button variant="outline" className="h-11 shrink-0 bg-background/70" onClick={readAll} disabled={busy}>
+              {busy && <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />}
+              {busy ? 'Marking…' : 'Mark all as read'}
+            </Button>
+          ) : undefined
+        }
+      />
 
       {problem && <p role="alert" className="text-sm text-accent">{problem}</p>}
 

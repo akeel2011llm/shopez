@@ -23,6 +23,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { PageHero } from '@/components/ui/page-hero';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
@@ -188,20 +189,23 @@ export function ShoppingListsPage() {
 
   return (
     <div className="space-y-4 animate-fade-in">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-semibold text-balance">My Shopping Lists</h1>
-          <p className="text-sm text-muted-foreground">
+      <PageHero
+        art="lists"
+        title="My Shopping Lists"
+        description={
+          <span aria-live="polite">
             {lists.loading ? 'Loading…' : lists.error ? 'Could not load your lists' : `${all.length} ${all.length === 1 ? 'list' : 'lists'} you can see`}
-          </p>
-        </div>
-        <Button asChild>
-          <Link to="/lists/new">
-            <Plus className="w-4 h-4 mr-2" />
-            Create List
-          </Link>
-        </Button>
-      </div>
+          </span>
+        }
+        actions={
+          <Button asChild className="h-11">
+            <Link to="/lists/new">
+              <Plus className="w-4 h-4 mr-2" aria-hidden="true" />
+              Create List
+            </Link>
+          </Button>
+        }
+      />
 
       <PendingInvitations onChanged={lists.reload} />
 

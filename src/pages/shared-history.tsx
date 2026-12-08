@@ -12,6 +12,7 @@ import { Users, CheckCircle2, Clock, ArrowRight, UserPlus, Loader2, AlertTriangl
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { PageHero } from '@/components/ui/page-hero';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { formatBHD, formatRelativeTime } from '@/lib/utils';
@@ -63,10 +64,11 @@ export function SharedWithMePage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <header>
-        <h1 className="font-display text-3xl font-semibold tracking-tight">Shared with me</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Shopping lists other people shared with you</p>
-      </header>
+      <PageHero
+        art="shared"
+        title="Shared with me"
+        description="Shopping lists other people shared with you"
+      />
 
       {problem && <p role="alert" className="text-sm text-accent">{problem}</p>}
 
