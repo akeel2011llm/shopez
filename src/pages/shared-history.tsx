@@ -217,7 +217,7 @@ export function HistoryPage() {
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="font-display text-base font-semibold tabular-nums text-primary-700">{formatBHD(list.actual_total ?? 0)}</p>
+                    <p className="font-display text-base font-semibold tabular-nums text-success-700">{formatBHD(list.actual_total ?? 0)}</p>
                     <p className="text-xs text-muted-foreground">actually spent</p>
                   </div>
                 </CardContent>

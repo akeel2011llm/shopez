@@ -42,10 +42,10 @@ export function MainLayout() {
             className="absolute inset-0 bg-foreground/50"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="absolute left-0 top-0 bottom-0 w-72 bg-background shadow-xl animate-slide-in">
+          <div className="absolute left-0 top-0 bottom-0 w-72 bg-background shadow-xl rounded-r-3xl animate-slide-in">
             <div className="flex items-center justify-between px-4 h-14 border-b border-border">
               <div className="flex items-center gap-2">
-                <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary-700 text-white">
+                <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-primary-600 text-white">
                   <ShoppingBag className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <span className="font-display font-semibold tracking-tight">Smart Shopping</span>
@@ -67,9 +67,9 @@ export function MainLayout() {
                   onClick={() => setMobileMenuOpen(false)}
                   className={({ isActive }) =>
                     cn(
-                      'flex items-center gap-3 px-3 min-h-11 rounded-lg text-sm font-medium transition-colors',
+                      'flex items-center gap-3 px-3 min-h-11 rounded-full text-sm font-medium transition-colors',
                       isActive
-                        ? 'bg-primary-600 text-white'
+                        ? 'bg-foreground text-background'
                         : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                     )
                   }
@@ -86,9 +86,9 @@ export function MainLayout() {
                     onClick={() => setMobileMenuOpen(false)}
                     className={({ isActive }) =>
                       cn(
-                        'flex items-center gap-3 px-3 min-h-11 rounded-lg text-sm font-medium transition-colors',
+                        'flex items-center gap-3 px-3 min-h-11 rounded-full text-sm font-medium transition-colors',
                         isActive
-                          ? 'bg-primary-600 text-white'
+                          ? 'bg-foreground text-background'
                           : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                       )
                     }
@@ -99,7 +99,7 @@ export function MainLayout() {
                 </>
               )}
             </nav>
-            <div className="absolute bottom-0 left-0 right-0 p-3 border-t border-border bg-background">
+            <div className="absolute bottom-0 left-0 right-0 p-3 bg-background rounded-br-3xl">
               <div className="flex items-center gap-3 px-3 py-2">
                 <Avatar className="w-8 h-8">
                   <AvatarFallback name={user?.display_name} />
@@ -122,8 +122,8 @@ export function MainLayout() {
       )}
 
       {/* Main Content */}
-      <main className="lg:ml-64 min-h-screen pb-20 lg:pb-0">
-        <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto">
+      <main className="lg:ml-72 min-h-screen pb-28 lg:pb-0">
+        <div className="p-4 md:p-6 lg:p-8 lg:pl-5 max-w-7xl mx-auto">
           <Outlet />
         </div>
       </main>

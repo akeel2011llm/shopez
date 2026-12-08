@@ -285,7 +285,7 @@ export function ShoppingListsPage() {
 
 const statusIcon = (status: ItemStatus) => {
   switch (status) {
-    case 'purchased': return <CheckCircle2 className="w-4 h-4 text-primary-700" />;
+    case 'purchased': return <CheckCircle2 className="w-4 h-4 text-success-700" />;
     case 'unavailable': return <XCircle className="w-4 h-4 text-accent" />;
     case 'substituted': return <AlertTriangle className="w-4 h-4 text-warning" />;
     case 'skipped': return <XCircle className="w-4 h-4 text-muted-foreground" />;
@@ -648,7 +648,7 @@ export function ShoppingListDetailPage() {
               <p className="text-xs text-muted-foreground">Total Items</p>
             </div>
             <div className="text-center">
-              <p className="text-2xl font-bold text-primary-700">{purchased}</p>
+              <p className="text-2xl font-bold text-success-700">{purchased}</p>
               <p className="text-xs text-muted-foreground">Bought</p>
             </div>
             <div className="text-center">
@@ -656,7 +656,7 @@ export function ShoppingListDetailPage() {
               <p className="text-xs text-muted-foreground">Remaining</p>
             </div>
             <div className="text-center">
-              <p className="text-2xl font-bold text-primary-600">{formatBHD(spent)}</p>
+              <p className="text-2xl font-bold text-success-600">{formatBHD(spent)}</p>
               <p className="text-xs text-muted-foreground">Spent so far</p>
             </div>
           </div>
@@ -707,7 +707,7 @@ export function ShoppingListDetailPage() {
                     key={item.id}
                     className={cn(
                       'flex items-center gap-3 p-3 rounded-lg border transition-colors',
-                      item.status === 'purchased' ? 'bg-primary-50/50 border-primary-200' :
+                      item.status === 'purchased' ? 'bg-success-50/50 border-success-200' :
                       item.status === 'unavailable' ? 'bg-accent/5 border-accent/30' :
                       'border-border hover:bg-muted/50'
                     )}
@@ -732,7 +732,7 @@ export function ShoppingListDetailPage() {
                     <div className="text-right shrink-0 flex items-center gap-2">
                       <div>
                         {item.actual_price !== null ? (
-                          <p className="text-sm font-semibold text-primary-600">{formatBHD(item.actual_price)}</p>
+                          <p className="text-sm font-semibold text-success-600">{formatBHD(item.actual_price)}</p>
                         ) : item.max_price !== null ? (
                           <p className="text-xs text-muted-foreground">up to {formatBHD(item.max_price)}</p>
                         ) : null}

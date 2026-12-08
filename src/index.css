@@ -2,56 +2,69 @@
 
 /* ===========================================
    Smart Shopping Bahrain - Design System
-   Gulf teal + pearl neutrals, Bahrain-red accent
+   Bahrain crimson + ink on cool pearl, savings green for money-good states.
+   Signature: the serrated "tear" edge borrowed from the flag and a receipt.
    =========================================== */
 
 @theme {
-  /* Primary - Gulf Teal */
-  --color-primary-50: #effaf8;
-  --color-primary-100: #d5f2ed;
-  --color-primary-200: #aee4dc;
-  --color-primary-300: #7dd0c6;
-  --color-primary-400: #4ab5aa;
-  --color-primary-500: #2a998f;
-  --color-primary-600: #1b7d76;
-  --color-primary-700: #17645f;
-  --color-primary-800: #164f4c;
-  --color-primary-900: #123f3d;
+  /* Brand - Bahrain Crimson */
+  --color-primary-50: #fff1f2;
+  --color-primary-100: #ffe0e3;
+  --color-primary-200: #ffc1c8;
+  --color-primary-300: #ff94a0;
+  --color-primary-400: #f4566b;
+  --color-primary-500: #e52a45;
+  --color-primary-600: #d10f2e;
+  --color-primary-700: #a90b25;
+  --color-primary-800: #830a1f;
+  --color-primary-900: #5c0715;
 
-  /* Neutral - Pearl */
+  /* Savings Green - purchased, saved, price dropped */
+  --color-success-50: #e9f8f1;
+  --color-success-100: #d0f1e2;
+  --color-success-200: #a6e3c8;
+  --color-success-600: #0e9f6e;
+  --color-success-700: #087a54;
+
+  /* Neutral - Ink on Pearl */
   --color-background: #ffffff;
-  --color-foreground: #0e1f1d;
-  --color-muted: #eef2f1;
-  --color-muted-foreground: #566663;
-  --color-border: #dbe3e1;
-  --color-input: #dbe3e1;
-  --color-ring: #1b7d76;
+  --color-foreground: #12141c;
+  --color-muted: #f1f2f5;
+  --color-muted-foreground: #5b6072;
+  --color-border: #e3e5eb;
+  --color-input: #d5d8e0;
+  --color-ring: #d10f2e;
 
-  /* Accent - Bahrain Red (alerts, unread, destructive emphasis) */
-  --color-accent: #c8283c;
+  /* Accent (alerts, unread, destructive) */
+  --color-accent: #d10f2e;
 
   /* Status Colors */
-  --color-success: #1b7d76;
+  --color-success: #087a54;
   --color-warning: #b45309;
-  --color-error: #c8283c;
+  --color-error: #d10f2e;
   --color-info: #2563eb;
 
   /* Shopping Status */
-  --color-purchased: #1b7d76;
-  --color-unavailable: #c8283c;
+  --color-purchased: #087a54;
+  --color-unavailable: #d10f2e;
   --color-substituted: #b45309;
-  --color-skipped: #566663;
-  --color-pending: #94a3a0;
+  --color-skipped: #5b6072;
+  --color-pending: #9096a8;
 
-  /* Border Radius */
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
+  /* Border Radius - rounder and softer than before */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.75rem;
+  --radius-3xl: 2rem;
 
   /* Fonts */
   --font-sans: 'Figtree', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-display: 'Bricolage Grotesque', 'Figtree', system-ui, sans-serif;
+  --font-display: 'Unbounded', 'Figtree', system-ui, sans-serif;
+
+  --shadow-card: 0 1px 0 rgb(18 20 28 / 0.03), 0 10px 28px -14px rgb(18 20 28 / 0.14);
+  --shadow-dock: 0 12px 32px -8px rgb(18 20 28 / 0.45);
 }
 
 @layer base {
@@ -72,10 +85,20 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  h1, h2, h3 {
+  h1, h2 {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.04em;
     text-wrap: balance;
+    line-height: 1.1;
+  }
+
+  h3 {
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  .font-display {
+    letter-spacing: -0.04em;
   }
 
   /* 16px minimum stops iOS Safari zooming on focus */
@@ -106,18 +129,23 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #c3cfcc;
+  background: #c5c9d4;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3a0;
+  background: #9096a8;
 }
 
 /* Animation Utilities */
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 @keyframes slideIn {
@@ -142,6 +170,31 @@
   animation: pulse-soft 2s ease-in-out infinite;
 }
 
+/* One orchestrated entrance: direct children rise in sequence */
+.stagger > * {
+  animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.stagger > *:nth-child(2) { animation-delay: 70ms; }
+.stagger > *:nth-child(3) { animation-delay: 140ms; }
+.stagger > *:nth-child(4) { animation-delay: 210ms; }
+.stagger > *:nth-child(5) { animation-delay: 280ms; }
+.stagger > *:nth-child(n+6) { animation-delay: 350ms; }
+
+/* Serrated edge from the Bahrain flag, used as a receipt tear under a block */
+.tear-bottom {
+  position: relative;
+}
+.tear-bottom::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% - 1px);
+  height: 10px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10' viewBox='0 0 20 10'%3E%3Cpath d='M0 0h20L10 10z' fill='%23d10f2e'/%3E%3C/svg%3E") repeat-x;
+  pointer-events: none;
+}
+
 .safe-area-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -149,6 +202,7 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }

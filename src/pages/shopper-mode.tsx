@@ -100,8 +100,8 @@ function PurchaseDialog({
         className="relative w-full sm:max-w-md max-h-[92dvh] overflow-y-auto bg-background rounded-t-2xl sm:rounded-2xl p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4 animate-fade-in"
       >
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-xl bg-primary-100 flex items-center justify-center">
-            <CheckCircle2 className="w-6 h-6 text-primary-700" />
+          <div className="w-12 h-12 rounded-xl bg-success-100 flex items-center justify-center">
+            <CheckCircle2 className="w-6 h-6 text-success-700" />
           </div>
           <div>
             <h3 id="purchase-title" className="font-semibold">{item.product?.name || item.custom_name}</h3>
@@ -201,7 +201,7 @@ function ShopperProductCard({
   return (
     <Card className={cn(
       'overflow-hidden transition-all',
-      item.status === 'purchased' && 'border-primary-200 bg-primary-50/50',
+      item.status === 'purchased' && 'border-success-200 bg-success-50/50',
       item.status === 'unavailable' && 'border-accent/30 bg-accent/5',
       item.status === 'substituted' && 'border-warning/30 bg-warning/5',
       item.status === 'skipped' && 'border-border bg-muted/50 opacity-60',
@@ -223,7 +223,7 @@ function ShopperProductCard({
               <span>Qty: <strong className="text-foreground">{item.quantity} {item.unit}</strong></span>
               {item.preferred_brand && <span>Brand: {item.preferred_brand}</span>}
               {item.max_price !== null && (
-                <span className="font-semibold text-primary-600">up to {formatBHD(item.max_price)}</span>
+                <span className="font-semibold text-success-600">up to {formatBHD(item.max_price)}</span>
               )}
             </div>
             {item.notes && (
@@ -233,7 +233,7 @@ function ShopperProductCard({
               </p>
             )}
             {item.actual_price !== null && (
-              <p className="text-sm font-semibold text-primary-700 mt-1">
+              <p className="text-sm font-semibold text-success-700 mt-1">
                 Paid: {formatBHD(item.actual_price)}
                 {item.purchased_quantity !== null && item.purchased_quantity !== item.quantity && (
                   <span className="text-xs font-normal text-muted-foreground ml-2">
@@ -255,7 +255,7 @@ function ShopperProductCard({
 
           <div className="shrink-0">
             {busy && <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />}
-            {!busy && item.status === 'purchased' && <CheckCircle2 className="w-6 h-6 text-primary-700" />}
+            {!busy && item.status === 'purchased' && <CheckCircle2 className="w-6 h-6 text-success-700" />}
             {!busy && item.status === 'unavailable' && <XCircle className="w-6 h-6 text-accent" />}
             {!busy && item.status === 'substituted' && <AlertTriangle className="w-6 h-6 text-warning" />}
             {!busy && item.status === 'skipped' && <SkipForward className="w-6 h-6 text-muted-foreground" />}
@@ -269,7 +269,7 @@ function ShopperProductCard({
             <button
               onClick={() => onPurchase(item)}
               disabled={busy}
-              className="flex min-h-16 flex-col items-center justify-center gap-1 px-1 rounded-xl bg-primary-50 text-primary-700 hover:bg-primary-100 active:bg-primary-200 transition-colors border border-primary-200 disabled:opacity-50"
+              className="flex min-h-16 flex-col items-center justify-center gap-1 px-1 rounded-xl bg-success-50 text-success-700 hover:bg-success-100 active:bg-success-200 transition-colors border border-success-200 disabled:opacity-50"
             >
               <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
               <span className="text-xs font-semibold">Bought</span>
@@ -469,7 +469,7 @@ export function ShopperModePage() {
             <p className="text-xs text-muted-foreground">{purchasedCount} of {totalItems} items</p>
           </div>
           <div className="text-right">
-            <p className="text-sm font-bold text-primary-600">{formatBHD(runningTotal)}</p>
+            <p className="text-sm font-bold text-success-600">{formatBHD(runningTotal)}</p>
             <p className="text-xs text-muted-foreground">spent so far</p>
           </div>
         </div>
@@ -492,10 +492,10 @@ export function ShopperModePage() {
       )}
 
       {allDone && (
-        <div className="mx-4 mt-4 p-4 rounded-xl bg-primary-50 border border-primary-200 text-center">
-          <CheckCircle2 className="w-10 h-10 text-primary-700 mx-auto mb-2" />
-          <h3 className="font-semibold text-primary-700">Every item is dealt with</h3>
-          <p className="text-sm text-primary-700 mt-1">Total spent: {formatBHD(runningTotal)}</p>
+        <div className="mx-4 mt-4 p-4 rounded-xl bg-success-50 border border-success-200 text-center">
+          <CheckCircle2 className="w-10 h-10 text-success-700 mx-auto mb-2" />
+          <h3 className="font-semibold text-success-700">Every item is dealt with</h3>
+          <p className="text-sm text-success-700 mt-1">Total spent: {formatBHD(runningTotal)}</p>
           <Button className="mt-3" onClick={() => navigate(`/lists/${listId}`)}>
             View Summary <ArrowRight className="w-4 h-4 ml-2" />
           </Button>
@@ -525,7 +525,7 @@ export function ShopperModePage() {
             <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-2">
               <Package className="w-3.5 h-3.5" />
               {category}
-              <span className="text-primary-600">({categoryItems.length})</span>
+              <span className="text-success-600">({categoryItems.length})</span>
             </h2>
             <div className="space-y-2">
               {categoryItems.map(item => (
@@ -550,7 +550,7 @@ export function ShopperModePage() {
               className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 flex min-h-11 items-center gap-2 w-full"
               aria-expanded={showCompleted}
             >
-              <CheckCircle2 className="w-3.5 h-3.5 text-primary-700" aria-hidden="true" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-success-700" aria-hidden="true" />
               Done ({completedItems.length})
               <ChevronDown
                 className={cn('ml-auto w-4 h-4 transition-transform', !showCompleted && '-rotate-90')}
@@ -581,11 +581,11 @@ export function ShopperModePage() {
         <div className="flex items-center justify-between px-4 py-3">
           <div>
             <p className="text-xs text-muted-foreground">Running Total</p>
-            <p className="text-xl font-bold text-primary-600">{formatBHD(runningTotal)}</p>
+            <p className="text-xl font-bold text-success-600">{formatBHD(runningTotal)}</p>
           </div>
           <div className="flex items-center gap-4 text-center">
             <div>
-              <p className="text-lg font-bold text-primary-700">{purchasedCount}</p>
+              <p className="text-lg font-bold text-success-700">{purchasedCount}</p>
               <p className="text-xs text-muted-foreground">Bought</p>
             </div>
             <div className="w-px h-8 bg-border" />

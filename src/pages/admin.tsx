@@ -13,15 +13,15 @@ import { countOffers } from '@/lib/offers';
 import { listVisibleLists } from '@/lib/lists';
 
 const SOURCE_STATUS: Record<string, { label: string; dot: string }> = {
-  idle: { label: 'Idle', dot: 'bg-primary-500' },
-  running: { label: 'Running', dot: 'bg-primary-500 animate-pulse' },
+  idle: { label: 'Idle', dot: 'bg-success-500' },
+  running: { label: 'Running', dot: 'bg-success-500 animate-pulse' },
   error: { label: 'Error', dot: 'bg-accent' },
 };
 
 function JobIcon({ status }: { status: ScrapeJobRow['status'] }) {
-  if (status === 'completed') return <CheckCircle2 className="w-5 h-5 text-primary-700" aria-hidden="true" />;
+  if (status === 'completed') return <CheckCircle2 className="w-5 h-5 text-success-700" aria-hidden="true" />;
   if (status === 'failed') return <AlertCircle className="w-5 h-5 text-accent" aria-hidden="true" />;
-  if (status === 'running') return <RefreshCw className="w-5 h-5 text-primary-700 animate-spin" aria-hidden="true" />;
+  if (status === 'running') return <RefreshCw className="w-5 h-5 text-success-700 animate-spin" aria-hidden="true" />;
   if (status === 'cancelled') return <XCircle className="w-5 h-5 text-muted-foreground" aria-hidden="true" />;
   return <Clock className="w-5 h-5 text-warning" aria-hidden="true" />;
 }
@@ -88,7 +88,7 @@ export function AdminPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <section className="rounded-2xl bg-primary-800 text-white p-5 sm:p-7">
+      <section className="rounded-t-3xl rounded-b-lg bg-primary-600 text-white tear-bottom mb-3 p-5 sm:p-7">
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-5">
           <div className="min-w-0">
             <p className="text-sm text-primary-200">Administration</p>

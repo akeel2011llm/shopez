@@ -40,7 +40,7 @@ export function ProfilePage() {
         <p className="mt-1 text-sm text-muted-foreground">Your account and how the app is set up for you</p>
       </header>
 
-      <section className="rounded-2xl bg-primary-800 text-white p-5 sm:p-6 flex items-center gap-4">
+      <section className="rounded-t-3xl rounded-b-lg bg-primary-600 text-white tear-bottom mb-3 p-5 sm:p-6 flex items-center gap-4">
         <Avatar className="w-16 h-16 ring-2 ring-white/25 shrink-0">
           <AvatarFallback name={user?.display_name} />
         </Avatar>

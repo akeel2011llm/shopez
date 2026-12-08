@@ -22,8 +22,8 @@ const iconMap: Record<NotificationType, typeof Bell> = {
 };
 
 const colorMap: Record<NotificationType, string> = {
-  item_purchased: 'bg-primary-100 text-primary-700',
-  list_completed: 'bg-primary-100 text-primary-700',
+  item_purchased: 'bg-success-100 text-success-700',
+  list_completed: 'bg-success-100 text-success-700',
   list_assigned: 'bg-primary-100 text-primary-700',
   list_accepted: 'bg-primary-100 text-primary-700',
   list_rejected: 'bg-accent/10 text-accent',

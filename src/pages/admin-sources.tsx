@@ -198,7 +198,7 @@ export function AdminSourcesPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <section className="rounded-2xl bg-primary-800 text-white p-5 sm:p-7">
+      <section className="rounded-t-3xl rounded-b-lg bg-primary-600 text-white tear-bottom mb-3 p-5 sm:p-7">
         <Link
           to="/admin"
           className="inline-flex min-h-11 items-center gap-1.5 text-sm text-primary-200 hover:text-white"

@@ -49,15 +49,15 @@ export function DashboardPage() {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <section className="rounded-2xl bg-primary-800 text-white p-5 sm:p-7 flex flex-col gap-6">
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-5">
+    <div className="space-y-6 stagger">
+      <section className="rounded-t-3xl rounded-b-lg bg-primary-600 text-white p-6 sm:p-9 tear-bottom mb-3 flex flex-col gap-6">
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6">
           <div className="min-w-0">
-            <p className="text-sm text-primary-200">{getGreeting()}</p>
-            <h1 className="mt-1 text-3xl sm:text-4xl font-semibold truncate">
+            <p className="text-sm font-medium text-primary-100">{getGreeting()}</p>
+            <h1 className="mt-2 text-4xl sm:text-6xl font-bold truncate">
               {user?.display_name?.split(' ')[0] ?? 'Welcome'}
             </h1>
-            <p className="mt-2 text-sm text-primary-100 max-w-prose">
+            <p className="mt-3 text-base text-primary-50 max-w-prose">
               {lists.loading
                 ? 'Loading your lists…'
                 : activeLists.length > 0
@@ -66,7 +66,7 @@ export function DashboardPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button asChild className="bg-background text-primary-800 hover:bg-primary-50 h-11">
+            <Button asChild className="bg-background text-foreground hover:bg-primary-50 h-12 px-6">
               <Link to="/lists/new">
                 <Plus className="w-4 h-4 mr-2" aria-hidden="true" />
                 New list
@@ -75,7 +75,7 @@ export function DashboardPage() {
             <Button
               variant="ghost"
               asChild
-              className="h-11 border border-white/25 text-white hover:bg-white/10 hover:text-white"
+              className="h-12 px-6 border border-white/40 text-white hover:bg-white/15 hover:text-white"
             >
               <Link to="/catalogue">
                 <ShoppingCart className="w-4 h-4 mr-2" aria-hidden="true" />
@@ -86,26 +86,24 @@ export function DashboardPage() {
         </div>
       </section>
 
-      <Card>
-        <dl className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border [&>div:nth-child(2n)]:border-l [&>div:nth-child(2n)]:border-border lg:[&>div:nth-child(2n)]:border-l-0">
-          {[
-            { label: 'Active lists', value: String(stats.activeLists), icon: ListChecks },
-            { label: 'Completed', value: String(stats.completed), icon: CheckCircle2 },
-            { label: 'Total spent', value: formatBHD(stats.totalSpent), icon: TrendingUp },
-            { label: 'Prices seen', value: offers.loading ? '—' : String(stats.offers), icon: Package },
-          ].map(({ label, value, icon: Icon }) => (
-            <div key={label} className="p-4 sm:p-5">
-              <dt className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Icon className="w-4 h-4 text-primary-600" aria-hidden="true" />
-                {label}
-              </dt>
-              <dd className="mt-1.5 font-display text-2xl sm:text-3xl font-semibold tabular-nums tracking-tight">
-                {value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </Card>
+      <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          { label: 'Active lists', value: String(stats.activeLists), icon: ListChecks, tone: 'bg-background' },
+          { label: 'Completed', value: String(stats.completed), icon: CheckCircle2, tone: 'bg-success-100 text-success-700' },
+          { label: 'Total spent', value: formatBHD(stats.totalSpent), icon: TrendingUp, tone: 'bg-foreground text-background' },
+          { label: 'Prices seen', value: offers.loading ? '—' : String(stats.offers), icon: Package, tone: 'bg-background' },
+        ].map(({ label, value, icon: Icon, tone }) => (
+          <div key={label} className={`rounded-3xl p-5 shadow-card flex flex-col justify-between gap-6 min-h-36 ${tone}`}>
+            <dt className="flex items-center gap-2 text-sm font-medium opacity-80">
+              <Icon className="w-4 h-4" aria-hidden="true" />
+              {label}
+            </dt>
+            <dd className="font-display text-2xl sm:text-3xl font-semibold tabular-nums break-words">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
 
       {/* Active Shopping Lists */}
       <Card>

@@ -25,9 +25,9 @@ const adminItems = [
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'group flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
+    'group flex items-center gap-3 px-4 min-h-11 rounded-full text-sm font-medium transition-colors',
     isActive
-      ? 'bg-primary-600 text-white shadow-sm'
+      ? 'bg-foreground text-background'
       : 'text-muted-foreground hover:bg-muted hover:text-foreground'
   );
 
@@ -36,9 +36,9 @@ export function AppSidebar() {
   const isAdmin = user?.role === 'admin';
 
   return (
-    <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 border-r border-border bg-background">
-      <div className="flex items-center gap-3 px-5 h-16">
-        <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-primary-700 text-white">
+    <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-3 lg:left-3 rounded-3xl bg-background shadow-card">
+      <div className="flex items-center gap-3 px-5 h-20">
+        <div className="flex items-center justify-center w-10 h-10 rounded-2xl bg-primary-600 text-white">
           <ShoppingBag className="w-5 h-5" aria-hidden="true" />
         </div>
         <div className="leading-tight">
@@ -74,7 +74,7 @@ export function AppSidebar() {
         )}
       </nav>
 
-      <div className="p-3 border-t border-border">
+      <div className="p-3 mx-2 mb-2 rounded-2xl bg-muted">
         <div className="flex items-center gap-3 px-2 py-2">
           <Avatar className="w-9 h-9">
             <AvatarFallback name={user?.display_name} />

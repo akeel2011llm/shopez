@@ -19,7 +19,7 @@ export function MobileNavigation({ onMenuClick, unreadNotifications }: MobileNav
   return (
     <nav
       aria-label="Primary"
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur border-t border-border safe-area-bottom"
+      className="lg:hidden fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-full bg-foreground text-background shadow-dock"
     >
       <div className="flex items-center justify-around h-16 px-2">
         {mobileNavItems.map((item) => (
@@ -29,8 +29,8 @@ export function MobileNavigation({ onMenuClick, unreadNotifications }: MobileNav
             end={item.to === '/'}
             className={({ isActive }) =>
               cn(
-                'flex flex-col items-center justify-center gap-1 px-3 min-h-11 min-w-16 rounded-lg transition-colors',
-                isActive ? 'text-primary-700' : 'text-muted-foreground'
+                'flex flex-col items-center justify-center gap-0.5 px-2 min-h-11 min-w-16 rounded-full transition-colors',
+                isActive ? 'text-background' : 'text-background/60'
               )
             }
           >
@@ -38,8 +38,8 @@ export function MobileNavigation({ onMenuClick, unreadNotifications }: MobileNav
               <>
                 <span
                   className={cn(
-                    'flex items-center justify-center h-7 w-12 rounded-full transition-colors',
-                    isActive && 'bg-primary-100'
+                    'flex items-center justify-center h-8 w-14 rounded-full transition-all duration-300',
+                    isActive && 'bg-primary-600 text-white'
                   )}
                 >
                   <item.icon className="w-5 h-5" aria-hidden="true" />
@@ -62,7 +62,7 @@ interface AppHeaderProps {
 
 export function AppHeader({ onMenuClick, title, unreadNotifications }: AppHeaderProps) {
   return (
-    <header className="lg:hidden sticky top-0 z-30 flex items-center h-14 px-3 bg-background/95 backdrop-blur border-b border-border">
+    <header className="lg:hidden sticky top-0 z-30 flex items-center h-14 px-3 bg-muted/80 backdrop-blur">
       <button
         onClick={onMenuClick}
         className="flex items-center justify-center w-11 h-11 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -72,7 +72,7 @@ export function AppHeader({ onMenuClick, title, unreadNotifications }: AppHeader
       </button>
 
       {title ? (
-        <h1 className="ml-2 text-lg font-semibold">{title}</h1>
+        <h1 className="ml-2 text-base font-semibold">{title}</h1>
       ) : (
         <span className="ml-2 font-display text-base font-semibold tracking-tight">Smart Shopping</span>
       )}
