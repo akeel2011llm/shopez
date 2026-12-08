@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
@@ -258,24 +259,26 @@ export function ShoppingListsPage() {
         </div>
       ) : (
         <Card>
-          <CardContent className="flex flex-col items-center justify-center py-16">
-            <ShoppingCart className="w-12 h-12 text-muted-foreground/50 mb-4" />
-            <h3 className="text-lg font-semibold mb-1">
-              {all.length === 0 ? 'No shopping lists' : 'Nothing matches those filters'}
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              {all.length === 0
-                ? 'Create your first shopping list to get started.'
-                : 'Try a different search or status.'}
-            </p>
-            {all.length === 0 && (
-              <Button className="mt-4" asChild>
-                <Link to="/lists/new">
-                  <Plus className="w-4 h-4 mr-2" />
-                  Create List
-                </Link>
-              </Button>
-            )}
+          <CardContent className="py-8">
+            <EmptyState
+              illustration={all.length === 0 ? 'list' : 'search'}
+              title={all.length === 0 ? 'No shopping lists' : 'Nothing matches those filters'}
+              description={
+                all.length === 0
+                  ? 'Create your first shopping list to get started.'
+                  : 'Try a different search or status.'
+              }
+              action={
+                all.length === 0 ? (
+                  <Button variant="brand" asChild>
+                    <Link to="/lists/new">
+                      <Plus className="w-4 h-4 mr-2" />
+                      Create List
+                    </Link>
+                  </Button>
+                ) : undefined
+              }
+            />
           </CardContent>
         </Card>
       )}
@@ -681,11 +684,12 @@ export function ShoppingListDetailPage() {
         <Loading label="Loading the items" />
       ) : rows.length === 0 ? (
         <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <Package className="w-10 h-10 text-muted-foreground/50 mb-3" />
-            <p className="text-sm text-muted-foreground">
-              {canPlan ? 'Nothing on this list yet. Add the first item above.' : 'Nothing on this list yet.'}
-            </p>
+          <CardContent className="py-8">
+            <EmptyState
+              illustration="basket"
+              title="Nothing on this list yet"
+              description={canPlan ? 'Add the first item above.' : undefined}
+            />
           </CardContent>
         </Card>
       ) : (

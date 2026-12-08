@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { X, LayoutDashboard, ShoppingCart, ListChecks, Users, Clock, Bell, User, Shield, LogOut, ShoppingBag } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { cn } from '@/lib/utils';
@@ -22,10 +23,12 @@ const navItems = [
 export function MainLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { user, logout } = useAuth();
+  const location = useLocation();
   const isAdmin = user?.role === 'admin';
 
   return (
-    <div className="min-h-screen bg-muted">
+    <MotionConfig reducedMotion="user">
+    <div className="min-h-screen bg-paper">
       {/* Desktop Sidebar */}
       <AppSidebar />
 
@@ -124,7 +127,17 @@ export function MainLayout() {
       {/* Main Content */}
       <main className="lg:ml-72 min-h-screen pb-28 lg:pb-0">
         <div className="p-4 md:p-6 lg:p-8 lg:pl-5 max-w-7xl mx-auto">
-          <Outlet />
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+            >
+              <Outlet />
+            </motion.div>
+          </AnimatePresence>
         </div>
       </main>
 
@@ -134,5 +147,6 @@ export function MainLayout() {
         unreadNotifications={2}
       />
     </div>
+    </MotionConfig>
   );
 }

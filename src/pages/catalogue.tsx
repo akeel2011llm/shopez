@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { cn, formatRelativeTime } from '@/lib/utils';
@@ -330,16 +331,16 @@ export function CataloguePage() {
         </div>
       ) : rows.length === 0 ? (
         <Card>
-          <CardContent className="flex flex-col items-center justify-center py-16 text-center px-6">
-            <Search className="w-10 h-10 text-muted-foreground/50 mb-3" />
-            <h3 className="text-lg font-semibold mb-1">
-              {searchQuery || store ? 'Nothing matches that' : 'No prices yet'}
-            </h3>
-            <p className="text-sm text-muted-foreground max-w-md">
-              {searchQuery || store
-                ? 'Try a different search, or clear the store filter.'
-                : 'Prices appear here once a website is configured and a worker has actually run against it. Nothing is scraped until then.'}
-            </p>
+          <CardContent className="py-8">
+            <EmptyState
+              illustration="search"
+              title={searchQuery || store ? 'Nothing matches that' : 'No prices yet'}
+              description={
+                searchQuery || store
+                  ? 'Try a different search, or clear the store filter.'
+                  : 'Prices appear here once a website is configured and a worker has actually run against it. Nothing is scraped until then.'
+              }
+            />
           </CardContent>
         </Card>
       ) : view === 'grid' ? (

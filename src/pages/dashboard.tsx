@@ -14,6 +14,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
+import { EmptyState } from '@/components/ui/empty-state';
+import { CountUp, Lift, Sparkle, Stagger, StaggerItem } from '@/components/ui/motion';
 import { formatBHD, formatRelativeTime } from '@/lib/utils';
 import { useAuth } from '@/contexts/auth-context';
 import { useAsync } from '@/lib/use-async';
@@ -49,61 +51,79 @@ export function DashboardPage() {
   };
 
   return (
-    <div className="space-y-6 stagger">
-      <section className="rounded-t-3xl rounded-b-lg bg-primary-600 text-white p-6 sm:p-9 tear-bottom mb-3 flex flex-col gap-6">
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6">
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-primary-100">{getGreeting()}</p>
-            <h1 className="mt-2 text-4xl sm:text-6xl font-bold truncate">
-              {user?.display_name?.split(' ')[0] ?? 'Welcome'}
-            </h1>
-            <p className="mt-3 text-base text-primary-50 max-w-prose">
-              {lists.loading
-                ? 'Loading your lists…'
-                : activeLists.length > 0
-                  ? `You have ${activeLists.length} active ${activeLists.length === 1 ? 'list' : 'lists'} on the go.`
-                  : 'No active lists yet. Start one and add items from the catalogue.'}
-            </p>
+    <Stagger className="space-y-6">
+      <StaggerItem>
+        <section className="grid md:grid-cols-5 gap-3">
+          <div className="relative md:col-span-3 rounded-3xl bg-background shadow-card p-6 sm:p-9 flex flex-col justify-between gap-8 overflow-hidden">
+            <Sparkle className="absolute top-6 right-8 w-5 h-5 text-primary-500" />
+            <Sparkle className="absolute top-16 right-20 w-3 h-3 text-foreground" delay={1.2} />
+            <div className="min-w-0">
+              <p className="inline-flex items-center rounded-full bg-tile-butter px-3 py-1 text-sm font-semibold">
+                {getGreeting()}
+              </p>
+              <h1 className="mt-4 text-5xl sm:text-7xl truncate">
+                {user?.display_name?.split(' ')[0] ?? 'Welcome'}
+                <span className="text-primary-500">.</span>
+              </h1>
+              <p className="mt-3 text-base text-muted-foreground max-w-prose">
+                {lists.loading
+                  ? 'Loading your lists…'
+                  : activeLists.length > 0
+                    ? `You have ${activeLists.length} active ${activeLists.length === 1 ? 'list' : 'lists'} on the go.`
+                    : 'No active lists yet. Start one and add items from the catalogue.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant="brand" size="xl">
+                <Link to="/lists/new">
+                  <Plus className="w-4 h-4 mr-2" aria-hidden="true" />
+                  New list
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="xl">
+                <Link to="/catalogue">
+                  <ShoppingCart className="w-4 h-4 mr-2" aria-hidden="true" />
+                  Browse products
+                </Link>
+              </Button>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild className="bg-background text-foreground hover:bg-primary-50 h-12 px-6">
-              <Link to="/lists/new">
-                <Plus className="w-4 h-4 mr-2" aria-hidden="true" />
-                New list
-              </Link>
-            </Button>
-            <Button
-              variant="ghost"
-              asChild
-              className="h-12 px-6 border border-white/40 text-white hover:bg-white/15 hover:text-white"
-            >
-              <Link to="/catalogue">
-                <ShoppingCart className="w-4 h-4 mr-2" aria-hidden="true" />
-                Browse products
-              </Link>
-            </Button>
+          <div className="md:col-span-2 rounded-3xl bg-tile-peach overflow-hidden aspect-[16/10] md:aspect-auto md:min-h-72 relative">
+            <div className="absolute inset-0 animate-bob">
+              <img
+                src="/illustrations/hero-basket.png"
+                alt="A basket overflowing with groceries and a receipt"
+                width={1408}
+                height={768}
+                className="w-full h-full object-cover scale-125"
+              />
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </StaggerItem>
 
-      <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {[
-          { label: 'Active lists', value: String(stats.activeLists), icon: ListChecks, tone: 'bg-background' },
-          { label: 'Completed', value: String(stats.completed), icon: CheckCircle2, tone: 'bg-success-100 text-success-700' },
-          { label: 'Total spent', value: formatBHD(stats.totalSpent), icon: TrendingUp, tone: 'bg-foreground text-background' },
-          { label: 'Prices seen', value: offers.loading ? '—' : String(stats.offers), icon: Package, tone: 'bg-background' },
-        ].map(({ label, value, icon: Icon, tone }) => (
-          <div key={label} className={`rounded-3xl p-5 shadow-card flex flex-col justify-between gap-6 min-h-36 ${tone}`}>
-            <dt className="flex items-center gap-2 text-sm font-medium opacity-80">
-              <Icon className="w-4 h-4" aria-hidden="true" />
-              {label}
-            </dt>
-            <dd className="font-display text-2xl sm:text-3xl font-semibold tabular-nums break-words">
-              {value}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <StaggerItem>
+        <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            { label: 'Active lists', value: stats.activeLists, icon: ListChecks, tone: 'bg-tile-sky' },
+            { label: 'Completed', value: stats.completed, icon: CheckCircle2, tone: 'bg-tile-mint' },
+            { label: 'Total spent', value: stats.totalSpent, icon: TrendingUp, tone: 'bg-tile-butter', money: true },
+            { label: 'Prices seen', value: stats.offers, icon: Package, tone: 'bg-tile-lilac', pending: offers.loading },
+          ].map(({ label, value, icon: Icon, tone, money, pending }) => (
+            <Lift key={label} className={`rounded-3xl p-5 flex flex-col justify-between gap-6 min-h-36 ${tone}`}>
+              <dt className="flex items-center gap-2 text-sm font-semibold">
+                <span className="flex items-center justify-center w-8 h-8 rounded-full bg-background">
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                </span>
+                {label}
+              </dt>
+              <dd className="font-display text-3xl sm:text-4xl font-bold break-words">
+                {pending ? '—' : <CountUp value={value} format={money ? formatBHD : undefined} />}
+              </dd>
+            </Lift>
+          ))}
+        </dl>
+      </StaggerItem>
 
       {/* Active Shopping Lists */}
       <Card>
@@ -156,13 +176,16 @@ export function DashboardPage() {
             );
           })}
           {!lists.loading && !lists.error && activeLists.length === 0 && (
-            <div className="text-center py-8 text-muted-foreground">
-              <ListChecks className="w-10 h-10 mx-auto mb-2 opacity-50" />
-              <p className="text-sm">No active shopping lists</p>
-              <Button variant="outline" size="sm" className="mt-3" asChild>
-                <Link to="/lists/new">Create your first list</Link>
-              </Button>
-            </div>
+            <EmptyState
+              illustration="list"
+              title="Your basket is empty"
+              description="Start a list and add what you need from the catalogue."
+              action={
+                <Button variant="brand" asChild>
+                  <Link to="/lists/new">Create your first list</Link>
+                </Button>
+              }
+            />
           )}
         </CardContent>
       </Card>
@@ -226,7 +249,7 @@ export function DashboardPage() {
             )}
             {notifications.loading && <p className="text-sm text-muted-foreground">Loading…</p>}
             {!notifications.loading && !notifications.error && (notifications.data ?? []).length === 0 && (
-              <p className="text-sm text-muted-foreground">Nothing to catch up on.</p>
+              <EmptyState illustration="notifications" title="All quiet" description="Nothing to catch up on." />
             )}
             {(notifications.data ?? []).map((notif) => (
               <div key={notif.id} className={`flex items-start gap-3 p-2 rounded-lg ${!notif.is_read ? 'bg-primary-50/50' : ''}`}>
@@ -250,6 +273,6 @@ export function DashboardPage() {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </Stagger>
   );
 }

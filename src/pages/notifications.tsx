@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { Bell, CheckCircle2, ListChecks, AlertCircle, Tag, Loader2, AlertTriangle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 import { cn, formatRelativeTime } from '@/lib/utils';
 import { useAsync } from '@/lib/use-async';
 import { listNotifications, markRead, markAllRead } from '@/lib/notifications';
@@ -106,12 +107,12 @@ export function NotificationsPage() {
         </div>
       ) : rows.length === 0 ? (
         <Card>
-          <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="w-14 h-14 rounded-2xl bg-primary-100 text-primary-700 flex items-center justify-center mb-4">
-              <Bell className="w-6 h-6" aria-hidden="true" />
-            </div>
-            <p className="font-display text-lg font-semibold">Nothing to catch up on</p>
-            <p className="mt-1 text-sm text-muted-foreground">Updates about your lists will show up here.</p>
+          <CardContent className="py-8">
+            <EmptyState
+              illustration="notifications"
+              title="Nothing to catch up on"
+              description="Updates about your lists will show up here."
+            />
           </CardContent>
         </Card>
       ) : (

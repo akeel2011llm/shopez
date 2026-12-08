@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { LayoutDashboard, ShoppingCart, ListChecks, User, Menu, Bell } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 
 const mobileNavItems = [
@@ -36,13 +37,21 @@ export function MobileNavigation({ onMenuClick, unreadNotifications }: MobileNav
           >
             {({ isActive }) => (
               <>
-                <span
-                  className={cn(
-                    'flex items-center justify-center h-8 w-14 rounded-full transition-all duration-300',
-                    isActive && 'bg-primary-600 text-white'
+                <span className="relative flex items-center justify-center h-8 w-14 rounded-full">
+                  {isActive && (
+                    <motion.span
+                      layoutId="dock-pill"
+                      className="absolute inset-0 rounded-full bg-primary-600"
+                      transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                    />
                   )}
-                >
-                  <item.icon className="w-5 h-5" aria-hidden="true" />
+                  <motion.span
+                    className="relative flex"
+                    animate={isActive ? { y: [0, -4, 0], scale: [1, 1.2, 1] } : { y: 0, scale: 1 }}
+                    transition={{ duration: 0.45 }}
+                  >
+                    <item.icon className={cn('w-5 h-5', isActive && 'text-white')} aria-hidden="true" />
+                  </motion.span>
                 </span>
                 <span className="text-xs font-medium">{item.label}</span>
               </>

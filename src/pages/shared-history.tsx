@@ -11,6 +11,7 @@ import { Link } from 'react-router-dom';
 import { Users, CheckCircle2, Clock, ArrowRight, UserPlus, Loader2, AlertTriangle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { formatBHD, formatRelativeTime } from '@/lib/utils';
@@ -161,12 +162,12 @@ export function SharedWithMePage() {
           </div>
         ) : (
           <Card>
-            <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-              <div className="w-14 h-14 rounded-2xl bg-primary-100 text-primary-700 flex items-center justify-center mb-4">
-                <Users className="w-6 h-6" aria-hidden="true" />
-              </div>
-              <p className="font-display text-lg font-semibold">No shared lists yet</p>
-              <p className="mt-1 text-sm text-muted-foreground">Lists other people share with you will appear here.</p>
+            <CardContent className="py-8">
+              <EmptyState
+                illustration="shared"
+                title="No shared lists yet"
+                description="Lists other people share with you will appear here."
+              />
             </CardContent>
           </Card>
         )}
@@ -227,12 +228,12 @@ export function HistoryPage() {
         </div>
       ) : (
         <Card>
-          <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="w-14 h-14 rounded-2xl bg-primary-100 text-primary-700 flex items-center justify-center mb-4">
-              <Clock className="w-6 h-6" aria-hidden="true" />
-            </div>
-            <p className="font-display text-lg font-semibold">No shopping history yet</p>
-            <p className="mt-1 text-sm text-muted-foreground">Completed lists will be kept here.</p>
+          <CardContent className="py-8">
+            <EmptyState
+              illustration="list"
+              title="No shopping history yet"
+              description="Completed lists will be kept here."
+            />
           </CardContent>
         </Card>
       )}
