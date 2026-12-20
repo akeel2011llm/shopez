@@ -34,9 +34,12 @@ export interface SettleLimits {
   maxProducts: number;
 }
 
-const SCROLL_PHASE_MS = 15_000;
-const MAX_SCROLL_STEPS = 40;
-const SCROLL_PAUSE_MS = 350;
+// Lazy loaders on real shops take about a second per chunk, so the pause and the
+// number of unchanged steps are tuned to outwait one slow chunk, not just a fast one.
+const SCROLL_PHASE_MS = 30_000;
+const MAX_SCROLL_STEPS = 80;
+const SCROLL_PAUSE_MS = 700;
+const STABLE_STEPS_TO_STOP = 4;
 const DEFAULT_LOAD_MORE_CLICKS = 20;
 
 export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -81,9 +84,9 @@ async function scrollThrough(page: Page, config: SettleConfig, limits: SettleLim
     if (count >= limits.maxProducts) return;
 
     // Done only when the bottom was reached and neither the page height nor
-    // the product count moved for two steps in a row.
+    // the product count moved for several steps in a row.
     stable = count === lastCount && state.height === lastHeight && state.atBottom ? stable + 1 : 0;
-    if (stable >= 2) return;
+    if (stable >= STABLE_STEPS_TO_STOP) return;
     lastCount = count;
     lastHeight = state.height;
   }

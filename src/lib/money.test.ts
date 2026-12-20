@@ -215,10 +215,18 @@ describe('parseBhd: rejecting what it cannot read', () => {
     expect(reason('--')).toBe('no-digits');
   });
 
+  it('joins a number a shop split across elements', () => {
+    const result = parseBhd('BD 0 .100 Each');
+    expect(result.ok && result.value.fils).toBe(100);
+    const big = parseBhd('BD 3 .200');
+    expect(big.ok && big.value.fils).toBe(3200);
+  });
+
   it('rejects a price range instead of picking one end', () => {
     expect(reason('1.500 - 2.000')).toBe('multiple-amounts');
     expect(reason('BHD 1.500 to BHD 2.000')).toBe('multiple-amounts');
     expect(reason('0.650 0.750')).toBe('multiple-amounts');
+    expect(reason('0.650 .750')).toBe('multiple-amounts');
   });
 
   it('rejects leftover letters and symbols', () => {

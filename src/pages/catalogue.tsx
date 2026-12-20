@@ -29,6 +29,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { cn, formatRelativeTime } from '@/lib/utils';
 import { useAsync } from '@/lib/use-async';
+import { useAuth } from '@/contexts/auth-context';
 import {
   listOffers, listOfferStores, offerPriceLabel, freshnessLabel, type Offer,
 } from '@/lib/offers';
@@ -206,6 +207,7 @@ function OfferCard({ offer, onAdd }: { offer: Offer; onAdd: (o: Offer) => void }
 }
 
 export function CataloguePage() {
+  const { isAdmin } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [store, setStore] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<'price-asc' | 'price-desc' | 'name' | 'seen'>('price-asc');
@@ -340,7 +342,16 @@ export function CataloguePage() {
               description={
                 searchQuery || store
                   ? 'Try a different search, or clear the store filter.'
-                  : 'Prices appear here once a website is configured and a worker has actually run against it. Nothing is scraped until then.'
+                  : isAdmin
+                    ? 'Prices appear here after you add a shopping website and its first scrape finishes. Nothing is collected until then.'
+                    : 'Prices appear here once an admin has added a shopping website and its first scrape has finished.'
+              }
+              action={
+                !searchQuery && !store && isAdmin ? (
+                  <Button asChild className="min-h-11">
+                    <Link to="/admin/sources">Add a shopping website</Link>
+                  </Button>
+                ) : undefined
               }
             />
           </CardContent>

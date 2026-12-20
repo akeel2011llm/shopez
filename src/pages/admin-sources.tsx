@@ -43,6 +43,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { formatRelativeTime } from '@/lib/utils';
+import { SOURCE_PRESETS, type SourcePreset } from '@/lib/source-presets';
 import {
   WORKER_RUN_INTERVAL_LABEL,
   WORKER_WORKFLOW_URL,
@@ -84,6 +85,20 @@ const EXAMPLE_CONFIG = `{
   "region": "BH",
   "defaultUnit": "piece"
 }`;
+
+function presetToInput(preset: SourcePreset): Parameters<typeof createSource>[0] {
+  return {
+    name: preset.name,
+    base_url: preset.baseUrl,
+    adapter_type: 'playwright',
+    scrape_frequency_hours: preset.refreshHours,
+    is_enabled: true,
+    max_pages: preset.maxPages,
+    max_products: preset.maxProducts,
+    rate_limit_ms: 2000,
+    config: preset.config,
+  };
+}
 
 /**
  * Why a run did what it did. The worker writes a log line for every run: the
@@ -203,6 +218,25 @@ export function AdminSourcesPage() {
     } finally {
       setBusy(null);
     }
+  };
+
+  const handleCreate = async (input: Parameters<typeof createSource>[0]) => {
+    await act('create', async () => {
+      const sourceId = await createSource(input);
+      setAdding(false);
+      if (!input.is_enabled) return `Added ${input.name}. It is disabled, so nothing will be scraped until you enable it.`;
+      // The source exists either way, so a failure to queue the first
+      // run is reported rather than thrown.
+      try {
+        await requestRefresh(sourceId);
+      } catch (e) {
+        return `Added ${input.name}, but its first refresh could not be queued (${(e as Error).message}). Use Refresh now to retry.`;
+      }
+      const worker = await startWorker();
+      if (worker.started) return `Added ${input.name}. The first scrape is starting now.`;
+      setWorkerHelp(worker.needsSetup);
+      return `Added ${input.name} and queued its first scrape, but the worker could not be started (${worker.reason}). It will run at the next daily pass.`;
+    });
   };
 
   const jobsFor = (sourceId: string) => jobs.filter((j) => j.source_id === sourceId);
@@ -344,24 +378,7 @@ export function AdminSourcesPage() {
       {adding && (
         <SourceForm
           onCancel={() => setAdding(false)}
-          onSave={async (input) => {
-            await act('create', async () => {
-              const sourceId = await createSource(input);
-              setAdding(false);
-              if (!input.is_enabled) return `Added ${input.name}. It is disabled, so nothing will be scraped until you enable it.`;
-              // The source exists either way, so a failure to queue the first
-              // run is reported rather than thrown.
-              try {
-                await requestRefresh(sourceId);
-              } catch (e) {
-                return `Added ${input.name}, but its first refresh could not be queued (${(e as Error).message}). Use Refresh now to retry.`;
-              }
-              const worker = await startWorker();
-              if (worker.started) return `Added ${input.name}. The first scrape is starting now.`;
-              setWorkerHelp(worker.needsSetup);
-              return `Added ${input.name} and queued its first scrape, but the worker could not be started (${worker.reason}). It will run at the next daily pass.`;
-            });
-          }}
+          onSave={handleCreate}
           busy={busy === 'create'}
         />
       )}
@@ -373,16 +390,47 @@ export function AdminSourcesPage() {
           ))}
         </div>
       ) : sources.length === 0 ? (
-        <Card>
-          <CardContent className="p-6 text-sm text-muted-foreground">
-            {error
-              ? // A load that failed is not an empty list. Saying "none
-                // configured" next to an error invites exactly the wrong
-                // conclusion, which is that the sources were lost.
-                'The list could not be loaded, so what is configured is unknown. The error is above.'
-              : 'No websites configured yet. Add one to start collecting prices.'}
-          </CardContent>
-        </Card>
+        error ? (
+          // A load that failed is not an empty list. Saying "none configured"
+          // next to an error invites exactly the wrong conclusion, which is
+          // that the sources were lost.
+          <Card>
+            <CardContent className="p-6 text-sm text-muted-foreground">
+              The list could not be loaded, so what is configured is unknown. The error is above.
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">No shopping websites yet</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm">
+              <p className="text-muted-foreground">
+                Prices come from the websites you add here. Nothing appears in the catalogue until one is added and its
+                first scrape has finished. Start with a ready-made website, or add your own with the Add website
+                button.
+              </p>
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {SOURCE_PRESETS.map((preset) => (
+                  <li key={preset.id} className="rounded-lg border p-4 space-y-3">
+                    <div>
+                      <p className="font-medium">{preset.name}</p>
+                      <p className="text-xs text-muted-foreground">{preset.description}</p>
+                    </div>
+                    <Button
+                      className="min-h-11 w-full"
+                      disabled={busy !== null}
+                      onClick={() => void handleCreate(presetToInput(preset))}
+                    >
+                      <Plus className="w-4 h-4 mr-2" aria-hidden="true" />
+                      Add {preset.name} and scrape now
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        )
       ) : (
         <div className="space-y-4">
           {sources.map((source) => {

@@ -282,6 +282,19 @@ describe('extractFromSource: a real browser against a real page', () => {
     expect(bread?.availability).toBe('out_of_stock');
   }, 60_000);
 
+  it('reads a cart-button label as in stock, but not free text containing "add"', async () => {
+    const report = await withContext((context) => extractFromSource(context, extractionContext()));
+    // The fixture's stock span holds sentences like "In stock"; the mapper must
+    // not misread unrelated wording. Exercised directly through the exported helper.
+    expect(report.products.length).toBeGreaterThan(0);
+    const { mapAvailability } = await import('./extract.ts');
+    expect(mapAvailability('ADD')).toBe('in_stock');
+    expect(mapAvailability('Add to Cart')).toBe('in_stock');
+    expect(mapAvailability('Add a note')).toBe('unknown');
+    expect(mapAvailability('Address on file')).toBe('unknown');
+    expect(mapAvailability('Unavailable')).toBe('out_of_stock');
+  }, 60_000);
+
   it('resolves a relative image URL and drops nothing else', async () => {
     const report = await withContext((context) => extractFromSource(context, extractionContext()));
     const milk = report.products.find((p) => p.name === 'Fresh Milk 1L');
