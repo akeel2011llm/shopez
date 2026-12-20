@@ -33,14 +33,22 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  ExternalLink,
   Pause,
   Play,
   Plus,
   RefreshCw,
   Trash2,
   X,
+  Zap,
 } from 'lucide-react';
 import { formatRelativeTime } from '@/lib/utils';
+import {
+  WORKER_RUN_INTERVAL_LABEL,
+  WORKER_WORKFLOW_URL,
+  formatWorkerRun,
+  nextWorkerRun,
+} from '@/lib/worker-schedule';
 import {
   cancelJob,
   createSource,
@@ -49,6 +57,8 @@ import {
   listSources,
   removeSource,
   requestRefresh,
+  scrapeAllNow,
+  startWorker,
   setSourceEnabled,
   summariseOffers,
   updateSource,
@@ -157,6 +167,7 @@ export function AdminSourcesPage() {
   const [busy, setBusy] = React.useState<string | null>(null);
   const [adding, setAdding] = React.useState(false);
   const [removing, setRemoving] = React.useState<ScrapeSource | null>(null);
+  const [workerHelp, setWorkerHelp] = React.useState(false);
 
   const load = React.useCallback(async () => {
     setError(null);
@@ -182,6 +193,7 @@ export function AdminSourcesPage() {
     setBusy(key);
     setError(null);
     setNotice(null);
+    setWorkerHelp(false);
     try {
       const message = await work();
       if (typeof message === 'string') setNotice(message);
@@ -221,6 +233,27 @@ export function AdminSourcesPage() {
             <Button
               variant="outline"
               className="h-11 bg-background/70"
+              disabled={busy !== null || !sources.some((s) => s.is_enabled)}
+              onClick={() =>
+                void act('scrape-all', async () => {
+                  const { queued, failed, worker } = await scrapeAllNow(sources);
+                  if (queued === 0) throw new Error('No refresh could be queued, so nothing was scraped.');
+                  const count = `${queued} website${queued === 1 ? '' : 's'}`;
+                  const partial = failed > 0 ? ` ${failed} could not be queued.` : '';
+                  if (worker.started) {
+                    return `Scrape started for ${count}. The worker is starting now; nothing has been scraped yet.${partial}`;
+                  }
+                  setWorkerHelp(worker.needsSetup);
+                  return `Queued ${count}, but the worker could not be started (${worker.reason}).${partial}`;
+                })
+              }
+            >
+              <Zap className="w-4 h-4 mr-2" aria-hidden="true" />
+              Scrape all now
+            </Button>
+            <Button
+              variant="outline"
+              className="h-11 bg-background/70"
               onClick={() => void load()}
               disabled={busy !== null}
             >
@@ -245,6 +278,33 @@ export function AdminSourcesPage() {
             <CardContent className="p-4 flex items-start gap-3 text-sm text-primary-800">
               <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
               <span>{notice}</span>
+            </CardContent>
+          </Card>
+        )}
+        {workerHelp && (
+          <Card className="border-warning/30">
+            <CardContent className="p-4 space-y-3 text-sm">
+              <p>
+                The jobs are queued, but the button that starts the worker is not set up yet. Until it is, start the
+                worker by hand: open the workflow, choose <strong>Run workflow</strong>, and it will pick up every
+                queued job.
+              </p>
+              <a
+                href={WORKER_WORKFLOW_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-2 font-medium underline"
+              >
+                Open the worker workflow
+                <ExternalLink className="w-4 h-4" aria-hidden="true" />
+              </a>
+              <p className="text-xs text-muted-foreground">
+                One-time setup to make this page start it automatically: add <code>GITHUB_DISPATCH_TOKEN</code> (a
+                fine-grained token with Actions: Read and write), <code>GITHUB_REPO</code> (owner/name) and, if the
+                workflow is not on main, <code>GITHUB_REF</code> to the Vercel project environment variables, then
+                redeploy. The repository also needs the <code>SUPABASE_URL</code> and{' '}
+                <code>SUPABASE_SERVICE_ROLE_KEY</code> Actions secrets.
+              </p>
             </CardContent>
           </Card>
         )}
@@ -286,9 +346,20 @@ export function AdminSourcesPage() {
           onCancel={() => setAdding(false)}
           onSave={async (input) => {
             await act('create', async () => {
-              await createSource(input);
+              const sourceId = await createSource(input);
               setAdding(false);
-              return `Added ${input.name}. It will refresh on its schedule, or queue one now.`;
+              if (!input.is_enabled) return `Added ${input.name}. It is disabled, so nothing will be scraped until you enable it.`;
+              // The source exists either way, so a failure to queue the first
+              // run is reported rather than thrown.
+              try {
+                await requestRefresh(sourceId);
+              } catch (e) {
+                return `Added ${input.name}, but its first refresh could not be queued (${(e as Error).message}). Use Refresh now to retry.`;
+              }
+              const worker = await startWorker();
+              if (worker.started) return `Added ${input.name}. The first scrape is starting now.`;
+              setWorkerHelp(worker.needsSetup);
+              return `Added ${input.name} and queued its first scrape, but the worker could not be started (${worker.reason}). It will run at the next daily pass.`;
             });
           }}
           busy={busy === 'create'}
@@ -342,9 +413,14 @@ export function AdminSourcesPage() {
                         onClick={() =>
                           void act(`refresh-${source.id}`, async () => {
                             const jobId = await requestRefresh(source.id);
+                            const worker = await startWorker();
                             // Queued, not done. Saying otherwise would be the
                             // fabricated success the brief rules out.
-                            return `Refresh queued for ${source.name} (job ${jobId.slice(0, 8)}). A worker picks it up; nothing has been scraped yet.`;
+                            if (worker.started) {
+                              return `Refresh started for ${source.name} (job ${jobId.slice(0, 8)}). The worker is starting now; nothing has been scraped yet.`;
+                            }
+                            setWorkerHelp(worker.needsSetup);
+                            return `Refresh queued for ${source.name} (job ${jobId.slice(0, 8)}), but the worker could not be started (${worker.reason}). It will run at the next daily pass.`;
                           })
                         }
                       >
@@ -425,7 +501,8 @@ export function AdminSourcesPage() {
                       <span className="flex items-center gap-2">
                         <Clock className="w-4 h-4 text-warning shrink-0" aria-hidden="true" />
                         A {running.trigger_type} job is {running.status}
-                        {running.status === 'pending' && ' — waiting for a worker to claim it'}
+                        {running.status === 'pending' &&
+                          ` — waiting for the worker to start. If it does not, the worker also runs ${WORKER_RUN_INTERVAL_LABEL}; next pass about ${formatWorkerRun(nextWorkerRun())}`}
                         {running.cancel_requested && ' (cancellation requested)'}
                       </span>
                       <Button
