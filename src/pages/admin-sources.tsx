@@ -43,6 +43,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { formatRelativeTime } from '@/lib/utils';
+import { assessSourceHealth } from '@/lib/source-health';
 import { SOURCE_PRESETS, type SourcePreset } from '@/lib/source-presets';
 import {
   WORKER_RUN_INTERVAL_LABEL,
@@ -95,7 +96,8 @@ function presetToInput(preset: SourcePreset): Parameters<typeof createSource>[0]
     is_enabled: true,
     max_pages: preset.maxPages,
     max_products: preset.maxProducts,
-    rate_limit_ms: 2000,
+    rate_limit_ms: preset.rateLimitMs,
+    ...(preset.totalTimeoutMs ? { total_timeout_ms: preset.totalTimeoutMs } : {}),
     config: preset.config,
   };
 }
@@ -436,6 +438,7 @@ export function AdminSourcesPage() {
           {sources.map((source) => {
             const summary = offers.get(source.id);
             const running = activeJob(source.id);
+            const health = assessSourceHealth(source);
             const recent = jobsFor(source.id).slice(0, 3);
             return (
               <Card key={source.id}>
@@ -523,8 +526,13 @@ export function AdminSourcesPage() {
                         {source.schedule_timezone}
                       </span>
                     </Field>
-                    <Field label="Last completed">
-                      {source.last_sync_at ? formatRelativeTime(source.last_sync_at) : 'never'}
+                    <Field label="Last successful scrape">
+                      {source.last_success_at ? formatRelativeTime(source.last_success_at) : 'never'}
+                      <span className="text-xs text-muted-foreground block">
+                        {source.last_success_products !== null
+                          ? `${source.last_success_products} products in the last complete run`
+                          : 'no complete run yet'}
+                      </span>
                     </Field>
                     <Field label="Next due">
                       {source.next_run_at ? formatRelativeTime(source.next_run_at) : '—'}
@@ -543,6 +551,34 @@ export function AdminSourcesPage() {
                       )}
                     </Field>
                   </div>
+
+                  {(health.state === 'overdue' || health.state === 'never' || health.state === 'alert') && (
+                    <div
+                      role={health.severity === 'error' ? 'alert' : 'status'}
+                      className={`flex items-start gap-2 rounded-xl border p-3 text-sm ${
+                        health.severity === 'error'
+                          ? 'border-accent/40 bg-accent/10 text-accent'
+                          : 'border-warning/30 bg-warning/5 text-warning'
+                      }`}
+                    >
+                      <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+                      <span>
+                        <strong className="font-semibold">
+                          {health.state === 'overdue'
+                            ? 'Not refreshing on schedule. '
+                            : health.state === 'never'
+                              ? 'Never read. '
+                              : health.severity === 'error'
+                                ? 'Scrape looks broken. '
+                                : 'Partial scrape. '}
+                        </strong>
+                        {health.message}
+                        {source.scrape_alert_at && health.state === 'alert'
+                          ? ` (${formatRelativeTime(source.scrape_alert_at)})`
+                          : ''}
+                      </span>
+                    </div>
+                  )}
 
                   {running && (
                     <div className="flex items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning/5 p-3 text-sm">

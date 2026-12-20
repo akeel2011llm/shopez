@@ -1,8 +1,13 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Browser } from 'playwright';
 import { launchBrowser } from './browser.ts';
+import type { KnownOffer } from './assess.ts';
+
+// Every test here drives a real browser through a settle-and-scroll pass, which
+// takes several seconds, so the 5s default is too tight.
+vi.setConfig({ testTimeout: 60_000 });
 import {
   ConfigError,
   readExtractionConfig,
@@ -15,6 +20,7 @@ import {
   type ObservationCounts,
   type ObservationRow,
   type RejectionRow,
+  type RunHealthRecord,
   type SourceRecord,
 } from './run-job.ts';
 import type { ExtractionReport } from './extract.ts';
@@ -115,6 +121,10 @@ class FakeStore implements JobStore {
   /** Calls in order, so "results before finish" can be asserted. */
   calls: string[] = [];
   failObservations = false;
+  failHealth = false;
+  /** What the database already holds, for the price sanity check. */
+  known = new Map<string, KnownOffer>();
+  healthRecords: RunHealthRecord[] = [];
 
   constructor(args: { job?: ClaimedJob | null; source?: SourceRecord | null } = {}) {
     this.job =
@@ -169,6 +179,14 @@ class FakeStore implements JobStore {
   }
   async log(_jobId: string, level: 'info' | 'warn' | 'error', message: string): Promise<void> {
     this.logs.push({ level, message });
+  }
+  async getKnownOffers(): Promise<Map<string, KnownOffer>> {
+    return this.known;
+  }
+  async recordHealth(_jobId: string, _worker: string, health: RunHealthRecord): Promise<void> {
+    this.calls.push('recordHealth');
+    if (this.failHealth) throw new Error('health table unavailable');
+    this.healthRecords.push(health);
   }
 }
 
@@ -268,6 +286,142 @@ describe('runOneJob: an ordinary run', () => {
     await run(store);
     const milk = store.observations[0].rows.find((r) => r.name === 'Fresh Milk');
     expect(milk?.name_ar).toBe('حليب طازج');
+  });
+});
+
+describe('runOneJob: a partial run never ages offers it did not see', () => {
+  function storeWith(config: Record<string, unknown>, bounds: SourceRecord['bounds'] = { rateLimitMs: 0, maxPages: 1 }) {
+    const store = new FakeStore();
+    store.source = { ...store.source!, config, bounds };
+    return store;
+  }
+
+  it('records what it saw, but not as complete, when one listing failed', async () => {
+    const store = storeWith(sourceConfig({ listingUrls: [`${base}/listing`, `${base}/missing`] }));
+    const outcome = await run(store);
+    if (!outcome.ran) throw new Error('did not run');
+    expect(store.observations).toHaveLength(1);
+    expect(store.observations[0].rows.length).toBeGreaterThan(0);
+    expect(store.observations[0].complete).toBe(false);
+    expect(outcome.complete).toBe(false);
+    expect(store.logs.some((l) => l.level === 'warn' && /without marking unseen offers stale/.test(l.message))).toBe(true);
+  });
+
+  it('is not complete when a product bound cut a listing short', async () => {
+    const store = storeWith(sourceConfig(), { rateLimitMs: 0, maxPages: 1, maxProducts: 1 });
+    const outcome = await run(store);
+    if (!outcome.ran) throw new Error('did not run');
+    expect(store.observations[0].rows).toHaveLength(1);
+    expect(store.observations[0].complete).toBe(false);
+    expect(outcome.report?.listings[0].outcome).toBe('product-bound');
+  });
+
+  it('is not complete when the time bound stops it before it reads anything', async () => {
+    const store = storeWith(sourceConfig(), { rateLimitMs: 0, maxPages: 1, totalTimeoutMs: 1 });
+    const outcome = await run(store);
+    if (!outcome.ran) throw new Error('did not run');
+    expect(outcome.complete).toBe(false);
+    expect(store.observations.every((o) => o.complete === false)).toBe(true);
+  });
+
+  it('is not complete when it was cancelled', async () => {
+    const store = new FakeStore();
+    store.cancelAfterHeartbeats = 1;
+    const outcome = await run(store);
+    if (!outcome.ran) throw new Error('did not run');
+    expect(outcome.complete).toBe(false);
+    expect(store.observations.every((o) => o.complete === false)).toBe(true);
+  });
+
+  it('is complete when every listing was read to the end', async () => {
+    const store = new FakeStore();
+    const outcome = await run(store);
+    if (!outcome.ran) throw new Error('did not run');
+    expect(outcome.report?.listings.every((l) => l.outcome === 'exhausted')).toBe(true);
+    expect(store.observations[0].complete).toBe(true);
+  });
+});
+
+describe('runOneJob: a run says out loud when the selectors may have broken', () => {
+  it('records an ok health with the product count after a good run', async () => {
+    const store = new FakeStore();
+    await run(store);
+    expect(store.healthRecords).toHaveLength(1);
+    expect(store.healthRecords[0]).toMatchObject({ kind: 'ok', complete: true, products: 2 });
+  });
+
+  it('flags a run that reads zero products, and logs it as an error', async () => {
+    const store = new FakeStore();
+    store.source = { ...store.source!, config: sourceConfig({ productSelector: 'li.nothing-matches' }) };
+    await run(store);
+    expect(store.healthRecords[0]).toMatchObject({ kind: 'empty', products: 0 });
+    expect(store.logs.some((l) => l.level === 'error' && /0 products/.test(l.message))).toBe(true);
+  });
+
+  it('flags a run that reads far fewer products than the last good run', async () => {
+    const store = new FakeStore();
+    store.source = { ...store.source!, lastSuccessProducts: 40 };
+    await run(store);
+    expect(store.healthRecords[0]).toMatchObject({ kind: 'drop', products: 2, complete: false });
+    // It still records what it read, but must not age the other 38 offers.
+    expect(store.observations[0].complete).toBe(false);
+  });
+
+  it('does not fail the scrape when the health record cannot be written', async () => {
+    const store = new FakeStore();
+    store.failHealth = true;
+    const outcome = await run(store);
+    if (!outcome.ran) throw new Error('did not run');
+    expect(outcome.status).toBe('completed');
+    expect(store.finished?.status).toBe('completed');
+    expect(store.logs.some((l) => l.level === 'error' && /Could not record scrape health/.test(l.message))).toBe(true);
+  });
+
+  it('records no health for a cancelled run', async () => {
+    const store = new FakeStore();
+    store.cancelAfterHeartbeats = 1;
+    await run(store);
+    expect(store.healthRecords).toHaveLength(0);
+  });
+});
+
+describe('runOneJob: an extreme price change is held back, never written', () => {
+  // The key the extractor derives from the product's canonical URL.
+  const milkKey = () => `src-1::url:${base}/p/milk?size=1L`;
+
+  it('keeps the last good price when the new one is 5x or more higher', async () => {
+    const store = new FakeStore();
+    store.known.set(milkKey(), { priceFils: 50, lastFailureReason: null });
+    const outcome = await run(store);
+    if (!outcome.ran) throw new Error('did not run');
+    expect(store.observations[0].rows.some((r) => r.source_key === milkKey())).toBe(false);
+    expect(store.observations[0].rows.some((r) => r.name === 'Fresh Milk 2L')).toBe(true);
+    const flagged = store.rejections.flat().find((r) => r.source_key === milkKey());
+    expect(flagged?.reason).toMatch(/^price-anomaly:650:/);
+    expect(outcome.heldBack).toBe(1);
+  });
+
+  it('keeps the last good price when the new one is 5x or more lower', async () => {
+    const store = new FakeStore();
+    store.known.set(milkKey(), { priceFils: 6500, lastFailureReason: null });
+    await run(store);
+    expect(store.observations[0].rows.some((r) => r.source_key === milkKey())).toBe(false);
+    expect(store.rejections.flat().some((r) => r.source_key === milkKey() && /drop/.test(r.reason))).toBe(true);
+  });
+
+  it('accepts the price once the same figure arrives on a second run', async () => {
+    const store = new FakeStore();
+    store.known.set(milkKey(), { priceFils: 50, lastFailureReason: 'price-anomaly:650: jump from BHD 0.050 to BHD 0.650' });
+    await run(store);
+    expect(store.observations[0].rows.some((r) => r.source_key === milkKey() && r.price_fils === 650)).toBe(true);
+  });
+
+  it('writes an ordinary change without comment', async () => {
+    const store = new FakeStore();
+    store.known.set(milkKey(), { priceFils: 600, lastFailureReason: null });
+    await run(store);
+    expect(store.observations[0].rows.some((r) => r.source_key === milkKey())).toBe(true);
+    expect(store.rejections.flat().some((r) => r.source_key === milkKey())).toBe(false);
   });
 });
 
@@ -444,6 +598,7 @@ describe('pageProblems: what explains an empty run without echoing the page', ()
 
 describe('row mapping', () => {
   const report: ExtractionReport = {
+    listings: [],
     products: [
       {
         key: 'src-1:/p/milk?size=1L',

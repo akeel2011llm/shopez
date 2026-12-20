@@ -37,6 +37,13 @@ export interface ScrapeSource {
   max_products: number;
   rate_limit_ms: number;
   config: unknown;
+  /** Migration 008. Null until the worker has recorded a healthy run. */
+  last_success_at: string | null;
+  last_success_products: number | null;
+  scrape_alert_kind: 'partial' | 'empty' | 'drop' | null;
+  scrape_alert_message: string | null;
+  scrape_alert_at: string | null;
+  total_timeout_ms: number | null;
 }
 
 export interface ScrapeJobRow {
@@ -76,7 +83,7 @@ export async function listSources(): Promise<ScrapeSource[]> {
   const { data, error } = await supabase
     .from('product_sources')
     .select(
-      'id, name, base_url, adapter_type, is_enabled, scrape_frequency_hours, schedule_timezone, status, last_sync_at, next_run_at, max_pages, max_products, rate_limit_ms, config'
+      'id, name, base_url, adapter_type, is_enabled, scrape_frequency_hours, schedule_timezone, status, last_sync_at, next_run_at, max_pages, max_products, rate_limit_ms, config, last_success_at, last_success_products, scrape_alert_kind, scrape_alert_message, scrape_alert_at, total_timeout_ms'
     )
     .is('deleted_at', null)
     .order('name');
@@ -142,6 +149,8 @@ export interface SourceInput {
   max_pages: number;
   max_products: number;
   rate_limit_ms: number;
+  /** Whole-run deadline override. Omitted: the worker scales it with the listing count. */
+  total_timeout_ms?: number;
   /** The extraction config as typed. Stored as JSONB and validated by the worker. */
   config: unknown;
 }

@@ -30,10 +30,19 @@ import { newIsolatedContext } from './browser.ts';
 import {
   DEFAULT_BOUNDS,
   extractFromSource,
+  scaledTotalTimeoutMs,
   type ExtractionBounds,
   type ExtractionReport,
   type SourceExtractionConfig,
 } from './extract.ts';
+import {
+  assessCompleteness,
+  assessHealth,
+  isPageProblem,
+  screenPrices,
+  type HealthKind,
+  type KnownOffer,
+} from './assess.ts';
 
 /** A source as the worker needs it, re-read at execution time. */
 export interface SourceRecord {
@@ -44,7 +53,21 @@ export interface SourceRecord {
   deletedAt: string | null;
   /** The admin-entered extraction config, from product_sources.config. */
   config: unknown;
+  /**
+   * Per-source overrides. `totalTimeoutMs` is the explicit whole-job deadline;
+   * when it is absent the deadline scales with the number of listing URLs.
+   */
   bounds: Partial<ExtractionBounds>;
+  /** Products read by the last complete, healthy run. Null before the first one. */
+  lastSuccessProducts?: number | null;
+}
+
+/** What a run tells the administrator about its own health. */
+export interface RunHealthRecord {
+  kind: HealthKind;
+  message: string;
+  products: number;
+  complete: boolean;
 }
 
 export interface ClaimedJob {
@@ -111,6 +134,10 @@ export interface JobStore {
     errorMessage?: string;
   }): Promise<void>;
   log(jobId: string, level: 'info' | 'warn' | 'error', message: string, details?: unknown): Promise<void>;
+  /** The prices stored for a source, for the sanity check. Absent in stores that cannot supply them. */
+  getKnownOffers?(sourceId: string): Promise<Map<string, KnownOffer>>;
+  /** Records last-success time and any alert on the source. */
+  recordHealth?(jobId: string, worker: string, health: RunHealthRecord): Promise<void>;
 }
 
 export interface RunJobOptions {
@@ -133,6 +160,11 @@ export type RunOutcome =
       counts: ObservationCounts;
       rejected: number;
       report?: ExtractionReport;
+      /** Whether absent offers were allowed to go stale. */
+      complete?: boolean;
+      /** Prices held back as implausible, not written. */
+      heldBack?: number;
+      health?: RunHealthRecord;
       error?: string;
     };
 
@@ -247,11 +279,7 @@ export function readExtractionConfig(raw: unknown): SourceExtractionConfig {
  */
 export function pageProblems(rejected: ExtractionReport['rejected']): string[] {
   return rejected
-    .filter(
-      (r) =>
-        r.reason === 'page-failed' ||
-        (r.reason === 'bad-link' && /^(No response from \S+|\S+ returned \d{3})$/.test(r.detail))
-    )
+    .filter(isPageProblem)
     .slice(0, 3)
     .map((r) => r.detail.slice(0, 300));
 }
@@ -383,7 +411,13 @@ export async function runOneJob(options: RunJobOptions): Promise<RunOutcome> {
       return await fail(`Configuration error: ${(error as Error).message}`);
     }
 
-    const bounds: ExtractionBounds = { ...DEFAULT_BOUNDS, ...source.bounds };
+    const bounds: ExtractionBounds = {
+      ...DEFAULT_BOUNDS,
+      ...source.bounds,
+      // The deadline grows with the number of listing URLs unless the source
+      // sets its own. A fixed 120s read about three categories and stopped.
+      totalTimeoutMs: scaledTotalTimeoutMs(config.listingUrls.length, source.bounds.totalTimeoutMs),
+    };
 
     // Renewing the lease is what separates a slow run from a dead one. The
     // same tick re-reads cancellation, so a cancel takes effect within one
@@ -425,12 +459,48 @@ export async function runOneJob(options: RunJobOptions): Promise<RunOutcome> {
       await store.log(job.id, 'warn', `The guard refused a request from this source: ${url}`);
     }
 
+    // Whether this run may age the offers it did not see. Only a run that
+    // provably covered everything may: a run cut short by a bound, a failed
+    // page or a cancel has simply not looked at the rest.
+    const previousProducts = source.lastSuccessProducts ?? null;
+    const completeness = assessCompleteness(report, { cancelled, previousProducts });
+    if (!completeness.complete) {
+      await store.log(
+        job.id,
+        'warn',
+        `Recording what was seen without marking unseen offers stale: ${completeness.reasons.join('; ')}`
+      );
+    }
+
+    // Sanity-check prices against the last good ones. An extreme jump or drop
+    // is held back and flagged, never written and never replaced by a guess.
+    let rows = toObservationRows(report);
+    const heldBack: RejectionRow[] = [];
+    if (rows.length > 0 && store.getKnownOffers) {
+      const known = await store.getKnownOffers(source.id);
+      const screened = screenPrices(rows, known);
+      rows = screened.accepted;
+      for (const f of screened.flagged) heldBack.push({ source_key: f.row.source_key, reason: f.reason });
+      if (screened.flagged.length > 0) {
+        await store.log(
+          job.id,
+          'warn',
+          `${screened.flagged.length} price${screened.flagged.length === 1 ? '' : 's'} changed by an extreme amount and ${
+            screened.flagged.length === 1 ? 'was' : 'were'
+          } held back; the last good price stays until the same figure is read on the next run`
+        );
+      }
+      if (screened.confirmed > 0) {
+        await store.log(job.id, 'info', `${screened.confirmed} extreme price change(s) confirmed by a second run`);
+      }
+    }
+
     // Results first, then the job. A crash between the two costs a retry,
     // not the data: re-recording the same observations is idempotent.
-    const rows = toObservationRows(report);
-    const counts = rows.length > 0 ? await store.recordObservations(job.id, worker, rows, !cancelled) : empty;
+    const counts =
+      rows.length > 0 ? await store.recordObservations(job.id, worker, rows, completeness.complete) : empty;
 
-    const rejections = toRejectionRows(report);
+    const rejections = [...toRejectionRows(report), ...heldBack];
     const marked = rejections.length > 0 ? await store.recordRejections(job.id, worker, rejections) : 0;
 
     // A run that finds nothing looks the same as a run that was refused. Say
@@ -462,6 +532,32 @@ export async function runOneJob(options: RunJobOptions): Promise<RunOutcome> {
       });
     }
 
+    // Selector breakage is silent unless a run says so. A cancelled run says
+    // nothing about the source, so it records no health.
+    let health: RunHealthRecord | undefined;
+    if (!cancelled) {
+      const assessed = assessHealth({ found: report.products.length, previousProducts, completeness });
+      health = {
+        kind: assessed.kind,
+        message: assessed.message,
+        products: report.products.length,
+        complete: completeness.complete,
+      };
+      if (assessed.kind !== 'ok') {
+        await store.log(job.id, assessed.kind === 'partial' ? 'warn' : 'error', assessed.message);
+      }
+      if (store.recordHealth) {
+        try {
+          await store.recordHealth(job.id, worker, health);
+        } catch (error) {
+          // The scrape itself succeeded and is already saved, so this must not
+          // fail the job. It is logged as an error because a health indicator
+          // that silently stops updating is the failure it exists to prevent.
+          await store.log(job.id, 'error', `Could not record scrape health: ${(error as Error).message}`);
+        }
+      }
+    }
+
     const status = cancelled ? 'cancelled' : 'completed';
     await store.finishJob({
       jobId: job.id,
@@ -474,7 +570,17 @@ export async function runOneJob(options: RunJobOptions): Promise<RunOutcome> {
       errorMessage: cancelled ? 'Cancelled mid-run' : report.stoppedBecause,
     });
 
-    return { ran: true, jobId: job.id, status, counts, rejected: marked, report };
+    return {
+      ran: true,
+      jobId: job.id,
+      status,
+      counts,
+      rejected: marked,
+      report,
+      complete: completeness.complete,
+      heldBack: heldBack.length,
+      health,
+    };
   } catch (error) {
     // Anything unhandled still has to finish the job, or this source never
     // refreshes again. finish_scraping_job decides whether that means a

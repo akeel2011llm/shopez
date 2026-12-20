@@ -114,14 +114,20 @@ export interface SourceExtractionConfig {
 }
 
 export interface ExtractionBounds {
+  /** Pages read per listing URL, following pagination. Not shared between listings. */
   maxPages: number;
+  /** Products kept per listing URL. Not shared between listings. */
   maxProducts: number;
   /** Per-navigation timeout. */
   pageTimeoutMs: number;
-  /** Whole-job deadline across all pages. */
+  /** Whole-job deadline across all listings. See `scaledTotalTimeoutMs`. */
   totalTimeoutMs: number;
   /** Pause between navigations, to stay polite to the source. */
   rateLimitMs: number;
+  /** Safety ceiling on pages across the whole run. Default: listings x maxPages, capped. */
+  maxTotalPages?: number;
+  /** Safety ceiling on products across the whole run. Default: listings x maxProducts, capped. */
+  maxTotalProducts?: number;
 }
 
 export const DEFAULT_BOUNDS: ExtractionBounds = {
@@ -131,6 +137,41 @@ export const DEFAULT_BOUNDS: ExtractionBounds = {
   totalTimeoutMs: 120_000,
   rateLimitMs: 2000,
 };
+
+/** Hard limits no configuration can raise: they protect the runner, not the source. */
+export const HARD_MAX_TOTAL_PAGES = 500;
+export const HARD_MAX_TOTAL_PRODUCTS = 50_000;
+export const HARD_MAX_TOTAL_TIMEOUT_MS = 3_000_000;
+
+const TIMEOUT_BASE_MS = 60_000;
+/**
+ * One category page spends 40-45s settling and scrolling before it is read,
+ * and a category can have several pages, so each listing URL is budgeted for
+ * more than one.
+ */
+const TIMEOUT_PER_LISTING_MS = 120_000;
+
+/**
+ * The whole-job deadline for a source with this many listing URLs. A fixed
+ * 120s read about three categories and stopped, so the budget grows with the
+ * work. An explicit per-source value (product_sources.total_timeout_ms)
+ * overrides it, within the hard limit.
+ */
+export function scaledTotalTimeoutMs(listingCount: number, explicitMs?: number | null): number {
+  if (typeof explicitMs === 'number' && Number.isFinite(explicitMs) && explicitMs > 0) {
+    return Math.min(Math.floor(explicitMs), HARD_MAX_TOTAL_TIMEOUT_MS);
+  }
+  const listings = Math.max(1, Math.floor(listingCount));
+  return Math.min(TIMEOUT_BASE_MS + listings * TIMEOUT_PER_LISTING_MS, HARD_MAX_TOTAL_TIMEOUT_MS);
+}
+
+export function totalPageCeiling(listingCount: number, maxPagesPerListing: number): number {
+  return Math.min(Math.max(1, listingCount) * Math.max(1, maxPagesPerListing), HARD_MAX_TOTAL_PAGES);
+}
+
+export function totalProductCeiling(listingCount: number, maxProductsPerListing: number): number {
+  return Math.min(Math.max(1, listingCount) * Math.max(1, maxProductsPerListing), HARD_MAX_TOTAL_PRODUCTS);
+}
 
 export interface ExtractionContext {
   sourceId: string;
@@ -174,8 +215,26 @@ export interface RejectedRow {
   sourceKey?: string;
 }
 
+/** How reading one listing URL ended. Only 'exhausted' means it was read to the end. */
+export type ListingOutcome =
+  | 'exhausted'
+  | 'page-bound'
+  | 'product-bound'
+  | 'time-bound'
+  | 'cancelled'
+  | 'failed';
+
+export interface ListingReport {
+  url: string;
+  pages: number;
+  products: number;
+  outcome: ListingOutcome;
+}
+
 export interface ExtractionReport {
   products: ExtractedProduct[];
+  /** One entry per listing URL, so a partial run names the categories it missed. */
+  listings: ListingReport[];
   rejected: RejectedRow[];
   pagesVisited: number;
   /** Subresource and navigation URLs the guard refused. */
@@ -477,14 +536,21 @@ async function listingSignature(page: Page, selector: string): Promise<string> {
   return `${count}|${(first ?? '').slice(0, 200)}`;
 }
 
-/** Presses a button-style next control and waits for the listing to change. */
-async function clickNext(page: Page, config: SourceExtractionConfig): Promise<boolean> {
+/** True when a configured button-style next control is present and pressable. */
+async function nextButtonUsable(page: Page, config: SourceExtractionConfig): Promise<boolean> {
   const selector = config.nextPageSelector;
   if (!selector) return false;
   const next = page.locator(selector).first();
   if (!(await next.isVisible().catch(() => false))) return false;
   if (!(await next.isEnabled().catch(() => false))) return false;
-  if ((await next.getAttribute('aria-disabled', { timeout: 1000 }).catch(() => null)) === 'true') return false;
+  return (await next.getAttribute('aria-disabled', { timeout: 1000 }).catch(() => null)) !== 'true';
+}
+
+/** Presses a button-style next control and waits for the listing to change. */
+async function clickNext(page: Page, config: SourceExtractionConfig): Promise<boolean> {
+  const selector = config.nextPageSelector;
+  if (!selector || !(await nextButtonUsable(page, config))) return false;
+  const next = page.locator(selector).first();
 
   const before = await listingSignature(page, config.productSelector);
   try {
@@ -562,38 +628,64 @@ export async function extractFromSource(
     });
   }
 
-  /** True when a bound or a cancellation says to stop. Records why. */
-  const mustStop = async (): Promise<boolean> => {
-    if (pagesVisited >= bounds.maxPages) {
-      hitBound = true;
-      stoppedBecause = `Reached the page bound of ${bounds.maxPages}`;
-      return true;
-    }
-    if (products.length >= bounds.maxProducts) {
-      hitBound = true;
-      stoppedBecause = `Reached the product bound of ${bounds.maxProducts}`;
-      return true;
-    }
+  type StopKind = 'time' | 'pages' | 'products' | 'cancelled';
+  const totalPageCap = bounds.maxTotalPages ?? totalPageCeiling(config.listingUrls.length, bounds.maxPages);
+  const totalProductCap = bounds.maxTotalProducts ?? totalProductCeiling(config.listingUrls.length, bounds.maxProducts);
+  const listingReports: ListingReport[] = [];
+
+  /** Run-wide limits: the clock, the safety ceilings, and cancellation. */
+  const mustStop = async (): Promise<StopKind | null> => {
     if (Date.now() >= deadline) {
       hitBound = true;
       stoppedBecause = `Reached the time bound of ${bounds.totalTimeoutMs}ms`;
-      return true;
+      return 'time';
+    }
+    if (pagesVisited >= totalPageCap) {
+      hitBound = true;
+      stoppedBecause = `Reached the total page ceiling of ${totalPageCap}`;
+      return 'pages';
+    }
+    if (products.length >= totalProductCap) {
+      hitBound = true;
+      stoppedBecause = `Reached the total product ceiling of ${totalProductCap}`;
+      return 'products';
     }
     if (extraction.shouldContinue && !(await extraction.shouldContinue())) {
       stoppedBecause = 'Cancelled';
-      return true;
+      return 'cancelled';
     }
-    return false;
+    return null;
+  };
+
+  const stopOutcome = (kind: StopKind): ListingOutcome =>
+    kind === 'time' ? 'time-bound' : kind === 'cancelled' ? 'cancelled' : kind === 'pages' ? 'page-bound' : 'product-bound';
+
+  /** A listing hit its own limit with more still available. */
+  const markListingBound = (listing: ListingReport, outcome: 'page-bound' | 'product-bound', limit: number): void => {
+    hitBound = true;
+    listing.outcome = outcome;
+    const what = outcome === 'page-bound' ? 'page' : 'product';
+    stoppedBecause ??= `${listing.url} reached its ${what} bound of ${limit}`;
   };
 
   /** Validates rows and keeps the new, usable ones. Returns how many were kept. */
-  const ingest = (rows: readonly RawRow[], pageUrl: string, fromStructured: boolean): number => {
+  const ingest = (
+    rows: readonly RawRow[],
+    pageUrl: string,
+    fromStructured: boolean,
+    listing: ListingReport
+  ): number => {
     const extractedAt = new Date().toISOString();
     let added = 0;
     for (const row of rows) {
-      if (products.length >= bounds.maxProducts) {
+      if (listing.products >= bounds.maxProducts) {
+        markListingBound(listing, 'product-bound', bounds.maxProducts);
+        break;
+      }
+      if (products.length >= totalProductCap) {
         hitBound = true;
-        stoppedBecause = `Reached the product bound of ${bounds.maxProducts}`;
+        listing.outcome = 'product-bound';
+        stoppedBecause = `Reached the total product ceiling of ${totalProductCap}`;
         break;
       }
       const built = buildProduct(row, pageUrl, extraction, extractedAt);
@@ -607,6 +699,7 @@ export async function extractFromSource(
       }
       seenKeys.add(built.product.key);
       products.push(built.product);
+      listing.products += 1;
       added += 1;
       if (fromStructured) structuredProducts += 1;
     }
@@ -614,90 +707,126 @@ export async function extractFromSource(
   };
 
   try {
-    const queue: string[] = [...config.listingUrls];
     const visited = new Set<string>();
 
-    while (queue.length > 0) {
-      if (await mustStop()) break;
-
-      const target = queue.shift()!;
-      if (visited.has(target)) continue;
-      visited.add(target);
-
-      if (pagesVisited > 0 && bounds.rateLimitMs > 0) {
-        await sleep(bounds.rateLimitMs);
+    for (const listingUrl of config.listingUrls) {
+      const halt = await mustStop();
+      if (halt) {
+        // Listings never started are reported, so a partial run says exactly
+        // which categories it did not read.
+        for (const unread of config.listingUrls.slice(config.listingUrls.indexOf(listingUrl))) {
+          if (!visited.has(unread)) listingReports.push({ url: unread, pages: 0, products: 0, outcome: stopOutcome(halt) });
+        }
+        break;
       }
+      if (visited.has(listingUrl)) continue;
 
-      // A navigation the guard refuses, or one that simply fails, is a failed
-      // page. It must not throw out of the run: the products already gathered
-      // from earlier pages are real and have to survive.
-      resetCapture();
-      const { response, error } = await navigate(page, target, deadline);
-      pagesVisited += 1;
+      // Pages and products are counted per listing, so one big category cannot
+      // use up the budget the categories after it need.
+      const listing: ListingReport = { url: listingUrl, pages: 0, products: 0, outcome: 'exhausted' };
+      listingReports.push(listing);
 
-      if (error) {
-        rejected.push({
-          reason: 'page-failed',
-          detail: `Navigation to ${target} failed: ${error.message}`,
-        });
-        continue;
-      }
-      if (!response) {
-        rejected.push({ reason: 'bad-link', detail: `No response from ${target}` });
-        continue;
-      }
-      if (response.status() >= 400) {
-        rejected.push({ reason: 'bad-link', detail: `${target} returned ${response.status()}` });
-        continue;
-      }
+      let target: string | null = listingUrl;
+      let halted = false;
 
-      // One navigation can hold several "pages" when the next control is a
-      // button that swaps the listing in place.
-      let anotherPageInPlace = true;
-      while (anotherPageInPlace) {
-        anotherPageInPlace = false;
+      while (target && !halted) {
+        const current: string = target;
+        target = null;
+        visited.add(current);
 
-        await settlePage(page, config, {
-          pageTimeoutMs: bounds.pageTimeoutMs,
-          deadline,
-          maxProducts: bounds.maxProducts,
-        });
-        await Promise.allSettled(pendingBodies);
-
-        const pageUrl = page.url();
-        const domRows = await readRows(page, config);
-        let added = ingest(domRows, pageUrl, false);
-
-        const useStructured = structuredMode === 'always' || (structuredMode === 'auto' && domRows.length === 0);
-        if (useStructured && products.length < bounds.maxProducts) {
-          added += ingest(await readStructuredRows(page, captured, config), pageUrl, true);
+        if (pagesVisited > 0 && bounds.rateLimitMs > 0) {
+          await sleep(bounds.rateLimitMs);
         }
 
-        if (added === 0 && domRows.length === 0 && (await looksLikeBotWall(page))) {
-          // Diagnosis only. The wall is reported and respected, never bypassed.
-          // The wording uses the configured address, not text from the page.
+        // A navigation the guard refuses, or one that simply fails, is a failed
+        // page. It must not throw out of the run: the products already gathered
+        // from earlier pages are real and have to survive.
+        resetCapture();
+        const { response, error } = await navigate(page, current, deadline);
+        pagesVisited += 1;
+        listing.pages += 1;
+
+        if (error) {
           rejected.push({
             reason: 'page-failed',
-            detail: `${target} looks like a bot-protection page; it was not bypassed`,
+            detail: `Navigation to ${current} failed: ${error.message}`,
           });
+          listing.outcome = 'failed';
+          break;
+        }
+        if (!response) {
+          rejected.push({ reason: 'bad-link', detail: `No response from ${current}` });
+          listing.outcome = 'failed';
+          break;
+        }
+        if (response.status() >= 400) {
+          rejected.push({ reason: 'bad-link', detail: `${current} returned ${response.status()}` });
+          listing.outcome = 'failed';
+          break;
         }
 
-        if (products.length >= bounds.maxProducts) break;
-        if (pagesVisited >= bounds.maxPages) break;
+        // One navigation can hold several "pages" when the next control is a
+        // button that swaps the listing in place.
+        let anotherPageInPlace = true;
+        while (anotherPageInPlace) {
+          anotherPageInPlace = false;
 
-        const nextHref = await findNextHref(page, config, pageUrl);
-        if (nextHref) {
-          if (!visited.has(nextHref)) queue.push(nextHref);
-        } else if (
-          config.nextPageSelector &&
-          added > 0 &&
-          Date.now() < deadline &&
-          (!extraction.shouldContinue || (await extraction.shouldContinue()))
-        ) {
-          resetCapture();
-          if (await clickNext(page, config)) {
-            pagesVisited += 1;
-            anotherPageInPlace = true;
+          await settlePage(page, config, {
+            pageTimeoutMs: bounds.pageTimeoutMs,
+            deadline,
+            maxProducts: bounds.maxProducts,
+          });
+          await Promise.allSettled(pendingBodies);
+
+          const pageUrl = page.url();
+          const domRows = await readRows(page, config);
+          let added = ingest(domRows, pageUrl, false, listing);
+
+          const useStructured = structuredMode === 'always' || (structuredMode === 'auto' && domRows.length === 0);
+          if (useStructured && listing.products < bounds.maxProducts) {
+            added += ingest(await readStructuredRows(page, captured, config), pageUrl, true, listing);
+          }
+
+          if (added === 0 && domRows.length === 0 && (await looksLikeBotWall(page))) {
+            // Diagnosis only. The wall is reported and respected, never bypassed.
+            // The wording uses the configured address, not text from the page.
+            rejected.push({
+              reason: 'page-failed',
+              detail: `${current} looks like a bot-protection page; it was not bypassed`,
+            });
+            listing.outcome = 'failed';
+          }
+
+          const nextHref = await findNextHref(page, config, pageUrl);
+          const hasNextLink = nextHref !== null && !visited.has(nextHref);
+          const hasNextButton = !hasNextLink && nextHref === null && added > 0 && (await nextButtonUsable(page, config));
+          if (!hasNextLink && !hasNextButton) break;
+
+          // More is available. Stop only for a limit that says so, and say it.
+          if (listing.products >= bounds.maxProducts) {
+            markListingBound(listing, 'product-bound', bounds.maxProducts);
+            break;
+          }
+          if (listing.pages >= bounds.maxPages) {
+            markListingBound(listing, 'page-bound', bounds.maxPages);
+            break;
+          }
+          const halt = await mustStop();
+          if (halt) {
+            listing.outcome = stopOutcome(halt);
+            halted = true;
+            break;
+          }
+
+          if (hasNextLink) {
+            target = nextHref;
+          } else {
+            resetCapture();
+            if (await clickNext(page, config)) {
+              pagesVisited += 1;
+              listing.pages += 1;
+              anotherPageInPlace = true;
+            }
           }
         }
       }
@@ -708,6 +837,7 @@ export async function extractFromSource(
 
   return {
     products,
+    listings: listingReports,
     rejected,
     pagesVisited,
     blockedRequests,
