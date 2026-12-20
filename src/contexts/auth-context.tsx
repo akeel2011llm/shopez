@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useCallback, useRef, useSt
 import type { Session } from '@supabase/supabase-js';
 import type { Profile } from '@/types';
 import { supabase } from '@/lib/supabase/client';
+import { clearClientCaches } from '@/lib/pwa';
 
 // Client state is for routing and display only. Every protected read or write is
 // enforced by Row Level Security and the approval functions in the database.
@@ -14,7 +15,9 @@ export type AccessState =
   | 'pending'
   | 'rejected'
   | 'inactive'
-  | 'approved';
+  | 'approved'
+  /** The profile could not be read, so approval status is unknown. Not the same as "pending". */
+  | 'error';
 
 type ProfileRow = Profile & { approval_status: ApprovalStatus };
 
@@ -28,7 +31,12 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, displayName: string) => Promise<{ needsEmailConfirmation: boolean }>;
   requestPasswordReset: (email: string) => Promise<void>;
+  /** Sets a new password for the signed-in session (used after a recovery link). */
+  updatePassword: (newPassword: string) => Promise<void>;
+  resendConfirmation: (email: string) => Promise<void>;
+  /** Re-reads the session and profile. Shows the loading state while an error is being retried. */
   refreshAccess: () => Promise<void>;
+  retryAccess: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -59,11 +67,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<ProfileRow | null>(null);
   const [access, setAccess] = useState<AccessState>('loading');
   const sessionRef = useRef<Session | null>(null);
+  const profileRef = useRef<ProfileRow | null>(null);
 
   const applySession = useCallback(async (nextSession: Session | null) => {
     sessionRef.current = nextSession;
     setSession(nextSession);
     if (!nextSession) {
+      profileRef.current = null;
       setProfile(null);
       setAccess('anonymous');
       return;
@@ -71,12 +81,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const row = nextSession.user.email_confirmed_at ? await fetchOwnProfile(nextSession.user.id) : null;
       if (sessionRef.current?.user.id !== nextSession.user.id) return; // stale response
+      profileRef.current = row;
       setProfile(row);
       setAccess(deriveAccess(nextSession, row));
-    } catch {
+    } catch (error) {
       if (sessionRef.current?.user.id !== nextSession.user.id) return;
-      setProfile(null);
-      setAccess('pending');
+      console.error('Could not load profile:', error);
+      // A failed read says nothing about approval. If this user was already admitted,
+      // a transient blip (a tab refocus on a bad connection) must not lock them out;
+      // otherwise surface the error rather than claiming the account is pending.
+      const stillAdmitted = profileRef.current?.id === nextSession.user.id;
+      if (!stillAdmitted) {
+        profileRef.current = null;
+        setProfile(null);
+        setAccess('error');
+      }
     }
   }, []);
 
@@ -84,6 +103,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data } = await supabase.auth.getSession();
     await applySession(data.session);
   }, [applySession]);
+
+  const retryAccess = useCallback(async () => {
+    setAccess('loading');
+    await refreshAccess();
+  }, [refreshAccess]);
 
   useEffect(() => {
     // Remove the prototype profile cache so no stale local identity is trusted.
@@ -98,7 +122,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (active) void applySession(data.session);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      // Covers expiry and sign-out from another tab, not only the logout button.
+      if (event === 'SIGNED_OUT') void clearClientCaches();
       void applySession(nextSession);
     });
 
@@ -127,7 +153,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       password,
       options: {
         data: { display_name: displayName },
-        emailRedirectTo: `${window.location.origin}/login`,
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
       },
     });
     if (error) throw error;
@@ -137,7 +163,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const requestPasswordReset = async (email: string) => {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/login`,
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    if (error) throw error;
+  };
+
+  const updatePassword = async (newPassword: string) => {
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw error;
+  };
+
+  const resendConfirmation = async (email: string) => {
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email,
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
     });
     if (error) throw error;
   };
@@ -145,6 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = async () => {
     await supabase.auth.signOut();
     await applySession(null);
+    await clearClientCaches();
   };
 
   const user = access === 'approved' && profile ? (profile as Profile) : null;
@@ -161,7 +202,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         register,
         requestPasswordReset,
+        updatePassword,
+        resendConfirmation,
         refreshAccess,
+        retryAccess,
         logout,
       }}
     >
