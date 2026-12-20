@@ -2,17 +2,36 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, TrendingDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { formatFils } from '@/lib/money';
+import { useI18n } from '@/i18n/i18n-context';
+import type { MessageKey } from '@/i18n/messages/en';
+import type { Params } from '@/i18n/translate';
 import type { Offer } from '@/lib/offers';
 import type { ComparisonGroup } from '@/lib/offer-matching';
+
+type Translate = (key: MessageKey, params?: Params) => string;
 
 export function compareHref(group: ComparisonGroup<Offer>): string {
   return `/catalogue/compare/${encodeURIComponent(group.key)}`;
 }
 
+// Store names are usually Latin script. Isolating each one keeps it from
+// reordering the Arabic sentence it sits in.
+const FIRST_STRONG_ISOLATE = '\u2068';
+const POP_DIRECTIONAL_ISOLATE = '\u2069';
+
+/** "MegaMart", "MegaMart and Al Osra", or "A, B and C", in the active language. */
+export function storeList(names: string[], t: Translate): string {
+  const isolated = names.map(n => `${FIRST_STRONG_ISOLATE}${n}${POP_DIRECTIONAL_ISOLATE}`);
+  if (isolated.length <= 1) return isolated[0] ?? '';
+  return t('compare.listAnd', {
+    rest: isolated.slice(0, -1).join(t('compare.listSeparator')),
+    last: isolated[isolated.length - 1],
+  });
+}
+
 /** The cheapest offers as "MegaMart" or "MegaMart and Al Osra". */
-export function cheapestStoresLabel(group: ComparisonGroup<Offer>): string {
-  return group.cheapest.map(o => o.store).join(' and ');
+export function cheapestStoresLabel(group: ComparisonGroup<Offer>, t: Translate): string {
+  return storeList(group.cheapest.map(o => o.store), t);
 }
 
 /**
@@ -29,6 +48,7 @@ export function ComparisonSummary({
   offer: Offer;
   className?: string;
 }) {
+  const { t, tp, formatFils } = useI18n();
   const storeCount = group.stores.length;
   const others = group.stores.filter(s => s !== offer.store);
   const unconfirmed = group.cheapest.some(o => o.freshness !== 'fresh');
@@ -38,21 +58,24 @@ export function ComparisonSummary({
   let tone: 'best' | 'neutral' = 'neutral';
 
   if (group.spreadFils === null) {
-    headline = `Also at ${others.join(', ')}`;
-    detail = 'Not enough readable prices to compare yet';
+    headline = t('compare.alsoAt', { stores: storeList(others, t) });
+    detail = t('compare.notEnoughPrices');
   } else if (group.spreadFils === 0) {
-    headline = `Same price at ${storeCount} stores`;
+    headline = tp('compare.samePrice', storeCount);
   } else if (group.cheapest.some(o => o.id === offer.id)) {
     tone = 'best';
-    headline = `Cheapest of ${storeCount} stores`;
-    detail = `${formatFils(group.spreadFils)} less than ${group.dearest?.store}`;
+    headline = tp('compare.cheapestOf', storeCount);
+    detail = t('compare.lessThan', {
+      amount: formatFils(group.spreadFils),
+      store: storeList(group.dearest ? [group.dearest.store] : [], t),
+    });
   } else {
-    headline = `Cheaper at ${cheapestStoresLabel(group)}`;
+    headline = t('compare.cheaperAt', { stores: cheapestStoresLabel(group, t) });
     const low = group.cheapest[0].price_fils;
     detail =
       offer.price_fils !== null && low !== null
-        ? `${formatFils(offer.price_fils - low)} less (${formatFils(low)})`
-        : `From ${formatFils(low ?? 0)}`;
+        ? t('compare.lessWithLow', { amount: formatFils(offer.price_fils - low), low: formatFils(low) })
+        : t('compare.from', { amount: formatFils(low ?? 0) });
   }
 
   return (
@@ -68,7 +91,7 @@ export function ComparisonSummary({
       </p>
       {detail && <p className="text-xs text-muted-foreground leading-snug">{detail}</p>}
       {unconfirmed && group.spreadFils !== null && (
-        <p className="text-xs text-muted-foreground leading-snug">Includes a last known price</p>
+        <p className="text-xs text-muted-foreground leading-snug">{t('compare.includesLastKnown')}</p>
       )}
     </div>
   );
@@ -76,6 +99,7 @@ export function ComparisonSummary({
 
 /** A 44px-high link to the compare view. */
 export function CompareLink({ group, className }: { group: ComparisonGroup<Offer>; className?: string }) {
+  const { tp } = useI18n();
   return (
     <Link
       to={compareHref(group)}
@@ -84,8 +108,8 @@ export function CompareLink({ group, className }: { group: ComparisonGroup<Offer
         className
       )}
     >
-      Compare {group.stores.length} stores
-      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+      {tp('compare.link', group.stores.length)}
+      <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" aria-hidden="true" />
     </Link>
   );
 }

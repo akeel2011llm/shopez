@@ -7,7 +7,8 @@ import { Reveal } from '@/components/ui/motion';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useAuth } from '@/contexts/auth-context';
-import { formatDate } from '@/lib/utils';
+import { LanguageSwitcher } from '@/components/ui/language-switcher';
+import { useI18n } from '@/i18n/i18n-context';
 
 interface DetailRowProps {
   icon: typeof User;
@@ -33,15 +34,16 @@ function DetailRow({ icon: Icon, label, value, badge }: DetailRowProps) {
 
 export function ProfilePage() {
   const { user, logout } = useAuth();
+  const { t, formatDate } = useI18n();
   const isAdmin = user?.role === 'admin';
 
   return (
     <div className="max-w-2xl mx-auto space-y-5 animate-fade-in">
       <PageHero
         art="profile"
-        eyebrow={isAdmin ? 'Administrator' : 'Your account'}
-        title="Profile & Settings"
-        description="Your account and how the app is set up for you"
+        eyebrow={isAdmin ? t('profile.administrator') : t('profile.yourAccount')}
+        title={t('profile.title')}
+        description={t('profile.description')}
       />
 
       <Reveal>
@@ -53,7 +55,7 @@ export function ProfilePage() {
             <h2 className="truncate font-display text-2xl font-bold">{user?.display_name}</h2>
             <p className="truncate text-sm text-muted-foreground">{user?.email}</p>
             <Badge variant="secondary" className="mt-2">
-              {isAdmin ? 'Administrator' : 'User'}
+              {isAdmin ? t('profile.administrator') : t('profile.user')}
             </Badge>
           </div>
         </section>
@@ -61,17 +63,17 @@ export function ProfilePage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="font-display text-lg">Account details</CardTitle>
+          <CardTitle className="font-display text-lg">{t('profile.accountDetails')}</CardTitle>
         </CardHeader>
         <CardContent>
           <dl className="divide-y divide-border">
-            <DetailRow icon={User} label="Display name" value={user?.display_name ?? 'Not set'} />
-            <DetailRow icon={Mail} label="Email" value={user?.email ?? 'Not set'} />
-            <DetailRow icon={AtSign} label="Username" value={user?.username || 'Not set'} />
+            <DetailRow icon={User} label={t('profile.displayName')} value={user?.display_name ?? t('common.notSet')} />
+            <DetailRow icon={Mail} label={t('profile.email')} value={user?.email ?? t('common.notSet')} />
+            <DetailRow icon={AtSign} label={t('profile.username')} value={user?.username || t('common.notSet')} />
             <DetailRow
               icon={Calendar}
-              label="Member since"
-              value={user?.created_at ? formatDate(user.created_at) : 'N/A'}
+              label={t('profile.memberSince')}
+              value={user?.created_at ? formatDate(user.created_at) : t('common.notAvailable')}
             />
           </dl>
         </CardContent>
@@ -79,13 +81,22 @@ export function ProfilePage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="font-display text-lg">Preferences</CardTitle>
+          <CardTitle className="font-display text-lg">{t('profile.preferences')}</CardTitle>
         </CardHeader>
         <CardContent>
           <dl className="divide-y divide-border">
-            <DetailRow icon={Languages} label="Language" value="English (Arabic coming soon)" badge="EN" />
-            <DetailRow icon={Banknote} label="Currency" value="Bahraini Dinar" badge="BHD" />
-            <DetailRow icon={Globe} label="Timezone" value="Asia/Bahrain (GMT+3)" />
+            <div className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+              <div className="w-10 h-10 rounded-xl bg-primary-50 text-primary-700 flex items-center justify-center shrink-0">
+                <Languages className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="flex-1 min-w-40">
+                <dt className="text-xs text-muted-foreground">{t('profile.language')}</dt>
+                <dd className="text-xs text-muted-foreground mt-0.5">{t('profile.languageHint')}</dd>
+              </div>
+              <LanguageSwitcher />
+            </div>
+            <DetailRow icon={Banknote} label={t('profile.currency')} value={t('profile.currencyValue')} badge="BHD" />
+            <DetailRow icon={Globe} label={t('profile.timezone')} value={t('profile.timezoneValue')} />
           </dl>
         </CardContent>
       </Card>
@@ -93,11 +104,11 @@ export function ProfilePage() {
       <Card>
         <CardContent className="p-4 space-y-2">
           <Button variant="outline" className="w-full justify-start h-11">
-            Change password
+            {t('profile.changePassword')}
           </Button>
           <Button variant="destructive" className="w-full justify-start h-11" onClick={logout}>
-            <LogOut className="w-4 h-4 mr-2" aria-hidden="true" />
-            Sign out
+            <LogOut className="w-4 h-4 me-2" aria-hidden="true" />
+            {t('profile.signOut')}
           </Button>
         </CardContent>
       </Card>

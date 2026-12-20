@@ -27,11 +27,13 @@ import { PageHero } from '@/components/ui/page-hero';
 import { ListSkeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { cn, formatRelativeTime } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+import { useI18n } from '@/i18n/i18n-context';
+import { useOfferLabels } from '@/i18n/use-offer-labels';
 import { useAsync } from '@/lib/use-async';
 import { useAuth } from '@/contexts/auth-context';
 import {
-  listOffers, listOfferStores, listOffersForMatching, offerPriceLabel, freshnessLabel, type Offer,
+  listOffers, listOfferStores, listOffersForMatching, type Offer,
 } from '@/lib/offers';
 import { buildComparison, type ComparisonGroup } from '@/lib/offer-matching';
 import { ComparisonSummary, CompareLink } from '@/components/price-comparison';
@@ -39,29 +41,32 @@ import { plannableLists, addItem } from '@/lib/lists';
 import type { ShoppingList } from '@/types';
 
 export function FreshnessBadge({ offer }: { offer: Offer }) {
+  const { t } = useI18n();
   if (offer.freshness === 'fresh') {
     return (
       <Badge variant="success" className="gap-1">
-        <CheckCircle2 className="w-3 h-3" /> fresh
+        <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> {t('catalogue.fresh')}
       </Badge>
     );
   }
   if (offer.freshness === 'stale') {
     return (
       <Badge variant="skipped" className="gap-1">
-        <Clock className="w-3 h-3" /> last known
+        <Clock className="w-3 h-3" aria-hidden="true" /> {t('catalogue.lastKnownBadge')}
       </Badge>
     );
   }
   return (
     <Badge variant="unavailable" className="gap-1">
-      <XCircle className="w-3 h-3" /> unreadable
+      <XCircle className="w-3 h-3" aria-hidden="true" /> {t('catalogue.unreadable')}
     </Badge>
   );
 }
 
 /** Picks which of the caller's lists an offer goes onto. */
 export function AddToListPanel({ offer, onClose }: { offer: Offer; onClose: () => void }) {
+  const { t, formatRelativeTime } = useI18n();
+  const { priceLabel } = useOfferLabels();
   const lists = useAsync(() => plannableLists(), []);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -78,8 +83,8 @@ export function AddToListPanel({ offer, onClose }: { offer: Offer; onClose: () =
         unit: offer.unit?.trim() || 'pcs',
         // Where the figure came from, so the shopper can tell whether the
         // number is still worth anything by the time they are in the shop.
-        notes: `${offer.store}: ${offerPriceLabel(offer)}${
-          offer.price_confirmed_at ? `, seen ${formatRelativeTime(offer.price_confirmed_at)}` : ''
+        notes: `${offer.store}: ${priceLabel(offer)}${
+          offer.price_confirmed_at ? `, ${t('catalogue.seen', { when: formatRelativeTime(offer.price_confirmed_at) })}` : ''
         }`,
       });
       setAdded(list.name);
@@ -96,25 +101,25 @@ export function AddToListPanel({ offer, onClose }: { offer: Offer; onClose: () =
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Add to a list"
+        aria-label={t('catalogue.addToList')}
         className="relative w-full sm:max-w-md bg-background rounded-t-2xl sm:rounded-2xl p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4 animate-fade-in max-h-[80vh] overflow-y-auto shadow-xl"
       >
         <div>
-          <h3 className="font-display text-lg font-semibold">Add to a list</h3>
+          <h3 className="font-display text-lg font-semibold">{t('catalogue.addToList')}</h3>
           <p className="text-sm text-muted-foreground mt-0.5">{offer.name}</p>
         </div>
 
         {problem && <p className="text-sm text-accent" role="alert">{problem}</p>}
-        {added && <p className="text-sm text-primary-700" role="status">Added to {added}.</p>}
+        {added && <p className="text-sm text-primary-700" role="status">{t('catalogue.addedTo', { list: added })}</p>}
 
         {lists.error ? (
           <p className="text-sm text-accent" role="alert">{lists.error}</p>
         ) : lists.loading ? (
-          <p className="text-sm text-muted-foreground">Loading your lists…</p>
+          <p className="text-sm text-muted-foreground">{t('catalogue.loadingLists')}</p>
         ) : (lists.data ?? []).length === 0 ? (
           <div className="text-sm text-muted-foreground">
-            You have no list you can add to.{' '}
-            <Link to="/lists/new" className="text-primary-600 underline">Create one</Link>.
+            {t('catalogue.noListToAddTo')}{' '}
+            <Link to="/lists/new" className="text-primary-600 underline">{t('catalogue.createOne')}</Link>
           </div>
         ) : (
           <div className="space-y-2">
@@ -123,7 +128,7 @@ export function AddToListPanel({ offer, onClose }: { offer: Offer; onClose: () =
                 key={list.id}
                 onClick={() => add(list)}
                 disabled={busy === list.id}
-                className="w-full min-h-11 flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg border border-border hover:bg-muted/60 hover:border-primary-300 text-left disabled:opacity-50 transition-colors"
+                className="w-full min-h-11 flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg border border-border hover:bg-muted/60 hover:border-primary-300 text-start disabled:opacity-50 transition-colors"
               >
                 <span className="text-sm font-medium truncate">{list.name}</span>
                 {busy === list.id
@@ -134,7 +139,7 @@ export function AddToListPanel({ offer, onClose }: { offer: Offer; onClose: () =
           </div>
         )}
 
-        <Button variant="outline" className="w-full" onClick={onClose}>Close</Button>
+        <Button variant="outline" className="w-full" onClick={onClose}>{t('common.close')}</Button>
       </div>
     </div>
   );
@@ -143,6 +148,8 @@ export function AddToListPanel({ offer, onClose }: { offer: Offer; onClose: () =
 function OfferCard({
   offer, group, onAdd,
 }: { offer: Offer; group?: ComparisonGroup<Offer>; onAdd: (o: Offer) => void }) {
+  const { t } = useI18n();
+  const { priceLabel, freshnessText } = useOfferLabels();
   return (
     <Card className="group flex flex-col hover:border-primary-300 hover:shadow-md transition-all duration-200 overflow-hidden">
       <div className="aspect-square bg-muted/60 flex items-center justify-center relative">
@@ -159,7 +166,7 @@ function OfferCard({
         ) : (
           <Package className="w-10 h-10 text-muted-foreground/60" aria-hidden="true" />
         )}
-        <div className="absolute top-2 left-2">
+        <div className="absolute top-2 start-2">
           <FreshnessBadge offer={offer} />
         </div>
       </div>
@@ -178,11 +185,11 @@ function OfferCard({
                 'font-display tabular-nums',
                 offer.price_fils === null ? 'text-muted-foreground text-sm' : 'text-xl font-semibold text-primary-700'
               )}>
-                {offerPriceLabel(offer)}
+                {priceLabel(offer)}
               </span>
               {offer.pack_size && <span className="text-xs text-muted-foreground">{offer.pack_size}</span>}
             </div>
-            <p className="text-xs text-muted-foreground leading-snug mt-0.5">{freshnessLabel(offer)}</p>
+            <p className="text-xs text-muted-foreground leading-snug mt-0.5">{freshnessText(offer)}</p>
           </div>
           {group && (
             <div className="rounded-lg bg-muted/60 px-2.5 pt-2 pb-0.5">
@@ -195,8 +202,8 @@ function OfferCard({
               href={offer.product_url}
               target="_blank"
               rel="noreferrer noopener nofollow"
-              className="inline-flex size-11 -ml-2 items-center justify-center text-muted-foreground hover:text-foreground"
-              aria-label={`Open ${offer.name} at ${offer.store}`}
+              className="inline-flex size-11 -ms-2 items-center justify-center text-muted-foreground hover:text-foreground"
+              aria-label={t('catalogue.openAt', { name: offer.name, store: offer.store })}
             >
               <ExternalLink className="w-4 h-4" aria-hidden="true" />
             </a>
@@ -206,8 +213,8 @@ function OfferCard({
               className="h-11 px-3 text-primary-700 hover:text-primary-800 hover:bg-primary-50"
               onClick={() => onAdd(offer)}
             >
-              <Plus className="w-4 h-4 mr-1" aria-hidden="true" />
-              Add
+              <Plus className="w-4 h-4 me-1" aria-hidden="true" />
+              {t('common.add')}
             </Button>
           </div>
         </div>
@@ -218,6 +225,8 @@ function OfferCard({
 
 export function CataloguePage() {
   const { isAdmin } = useAuth();
+  const { t, tp } = useI18n();
+  const { priceLabel, freshnessText } = useOfferLabels();
   const [searchQuery, setSearchQuery] = useState('');
   const [store, setStore] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<'price-asc' | 'price-desc' | 'name' | 'seen'>('price-asc');
@@ -262,14 +271,14 @@ export function CataloguePage() {
     <div className="space-y-4 animate-fade-in">
       <PageHero
         art="catalogue"
-        title="Prices"
+        title={t('catalogue.title')}
         description={
           <span aria-live="polite">
             {offers.loading
-              ? 'Loading…'
+              ? t('common.loading')
               : offers.error
-                ? 'Could not load prices'
-                : `${rows.length} ${rows.length === 1 ? 'item' : 'items'} read from store pages`}
+                ? t('catalogue.loadFailedShort')
+                : tp('catalogue.count', rows.length)}
           </span>
         }
         actions={
@@ -280,7 +289,7 @@ export function CataloguePage() {
               'size-11 sm:size-9 inline-flex items-center justify-center rounded-lg transition-colors',
               view === 'grid' ? 'bg-background text-primary-700 shadow-sm' : 'text-muted-foreground hover:text-foreground'
             )}
-            aria-label="Grid view"
+            aria-label={t('catalogue.gridView')}
             aria-pressed={view === 'grid'}
           >
             <Grid3X3 className="w-4 h-4" aria-hidden="true" />
@@ -291,7 +300,7 @@ export function CataloguePage() {
               'size-11 sm:size-9 inline-flex items-center justify-center rounded-lg transition-colors',
               view === 'list' ? 'bg-background text-primary-700 shadow-sm' : 'text-muted-foreground hover:text-foreground'
             )}
-            aria-label="List view"
+            aria-label={t('catalogue.listView')}
             aria-pressed={view === 'list'}
           >
             <ListIcon className="w-4 h-4" aria-hidden="true" />
@@ -303,35 +312,35 @@ export function CataloguePage() {
       {/* Filters */}
       <div className="flex gap-2 flex-wrap">
         <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
           <Input
             type="search"
-            placeholder="Search by name, in English or Arabic…"
-            aria-label="Search prices"
+            placeholder={t('catalogue.searchPlaceholder')}
+            aria-label={t('catalogue.searchLabel')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 h-11"
+            className="ps-9 h-11"
           />
         </div>
         <select
           value={store ?? ''}
           onChange={(e) => setStore(e.target.value || null)}
           className="h-11 rounded-md border border-input bg-background px-3 text-base sm:text-sm"
-          aria-label="Store"
+          aria-label={t('catalogue.store')}
         >
-          <option value="">All stores</option>
+          <option value="">{t('catalogue.allStores')}</option>
           {(stores.data ?? []).map(s => <option key={s} value={s}>{s}</option>)}
         </select>
         <select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
           className="h-11 rounded-md border border-input bg-background px-3 text-base sm:text-sm"
-          aria-label="Sort by"
+          aria-label={t('catalogue.sortBy')}
         >
-          <option value="price-asc">Cheapest first</option>
-          <option value="price-desc">Dearest first</option>
-          <option value="name">By name</option>
-          <option value="seen">Most recently seen</option>
+          <option value="price-asc">{t('catalogue.sort.priceAsc')}</option>
+          <option value="price-desc">{t('catalogue.sort.priceDesc')}</option>
+          <option value="name">{t('catalogue.sort.name')}</option>
+          <option value="seen">{t('catalogue.sort.seen')}</option>
         </select>
       </div>
 
@@ -340,31 +349,31 @@ export function CataloguePage() {
           <CardContent className="p-4 flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-warning shrink-0 mt-0.5" aria-hidden="true" />
             <div className="flex-1">
-              <p className="text-sm font-medium">That did not load</p>
+              <p className="text-sm font-medium">{t('common.loadFailed')}</p>
               <p className="text-xs text-muted-foreground mt-0.5 break-words">{offers.error}</p>
             </div>
-            <Button variant="outline" size="sm" onClick={offers.reload}>Try again</Button>
+            <Button variant="outline" size="sm" onClick={offers.reload}>{t('common.tryAgain')}</Button>
           </CardContent>
         </Card>
       ) : offers.loading && rows.length === 0 ? (
-        <ListSkeleton rows={4} label="Loading prices" />
+        <ListSkeleton rows={4} label={t('catalogue.loadingLabel')} />
       ) : rows.length === 0 ? (
         <Card>
           <CardContent className="py-8">
             <EmptyState
               illustration="search"
-              title={searchQuery || store ? 'Nothing matches that' : 'No prices yet'}
+              title={searchQuery || store ? t('catalogue.noMatchTitle') : t('catalogue.emptyTitle')}
               description={
                 searchQuery || store
-                  ? 'Try a different search, or clear the store filter.'
+                  ? t('catalogue.noMatchDesc')
                   : isAdmin
-                    ? 'Prices appear here after you add a shopping website and its first scrape finishes. Nothing is collected until then.'
-                    : 'Prices appear here once an admin has added a shopping website and its first scrape has finished.'
+                    ? t('catalogue.emptyDescAdmin')
+                    : t('catalogue.emptyDescMember')
               }
               action={
                 !searchQuery && !store && isAdmin ? (
                   <Button asChild className="min-h-11">
-                    <Link to="/admin/sources">Add a shopping website</Link>
+                    <Link to="/admin/sources">{t('catalogue.addWebsite')}</Link>
                   </Button>
                 ) : undefined
               }
@@ -398,7 +407,7 @@ export function CataloguePage() {
                   <p className="text-sm font-medium truncate">{offer.name}</p>
                   <p className="text-xs text-muted-foreground truncate">
                     {offer.store}
-                    {offer.pack_size ? ` • ${offer.pack_size}` : ''} • {freshnessLabel(offer)}
+                    {offer.pack_size ? ` • ${offer.pack_size}` : ''} • {freshnessText(offer)}
                   </p>
                   {group && (
                     <div className="mt-1">
@@ -407,18 +416,18 @@ export function CataloguePage() {
                     </div>
                   )}
                 </div>
-                <div className="text-right shrink-0">
+                <div className="text-end shrink-0">
                   <p className={cn(
                     'font-display tabular-nums text-base',
                     offer.price_fils === null ? 'text-muted-foreground text-sm' : 'font-semibold text-primary-700'
                   )}>
-                    {offerPriceLabel(offer)}
+                    {priceLabel(offer)}
                   </p>
                   <FreshnessBadge offer={offer} />
                 </div>
                 <Button size="sm" variant="ghost" className="h-11 text-primary-700 hover:bg-primary-50" onClick={() => setAdding(offer)}>
-                  <Plus className="w-4 h-4 mr-1" aria-hidden="true" />
-                  Add
+                  <Plus className="w-4 h-4 me-1" aria-hidden="true" />
+                  {t('common.add')}
                 </Button>
               </CardContent>
             </Card>

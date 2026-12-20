@@ -84,6 +84,21 @@
     scroll-behavior: smooth;
   }
 
+  /* Arabic script: swap in an Arabic-capable face and drop the negative
+     tracking, which breaks the joins between letters. */
+  html:lang(ar) {
+    --font-sans: 'IBM Plex Sans Arabic', 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-display: 'IBM Plex Sans Arabic', 'Bricolage Grotesque', system-ui, sans-serif;
+  }
+
+  html:lang(ar) h1,
+  html:lang(ar) h2,
+  html:lang(ar) h3,
+  html:lang(ar) .font-display {
+    letter-spacing: 0;
+    line-height: 1.25;
+  }
+
   body {
     background-color: var(--color-paper);
     color: var(--color-foreground);

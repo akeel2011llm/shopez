@@ -1,10 +1,12 @@
 import React from 'react';
 import { WifiOff, RefreshCw } from 'lucide-react';
 import { useServiceWorker } from '@/hooks/use-service-worker';
+import { useI18n } from '@/i18n/i18n-context';
 
 /** Registers the service worker and surfaces offline and update states. */
 export function PwaStatus() {
   const { isOffline, isUpdateAvailable, applyUpdate } = useServiceWorker();
+  const { t } = useI18n();
   if (!isOffline && !isUpdateAvailable) return null;
 
   return (
@@ -15,7 +17,7 @@ export function PwaStatus() {
       {isOffline && (
         <p className="inline-flex items-center gap-2 rounded-full bg-foreground px-4 min-h-9 text-sm text-background shadow-dock">
           <WifiOff className="h-4 w-4" aria-hidden="true" />
-          You are offline. Changes will not save until you reconnect.
+          {t('pwa.offline')}
         </p>
       )}
       {isUpdateAvailable && (
@@ -25,7 +27,7 @@ export function PwaStatus() {
           className="inline-flex items-center gap-2 rounded-full bg-primary-600 px-4 min-h-11 text-sm font-semibold text-white shadow-dock"
         >
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
-          A new version is ready. Tap to update.
+          {t('pwa.update')}
         </button>
       )}
     </div>

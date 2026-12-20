@@ -10,22 +10,23 @@ import {
 } from '@/components/ui/dialog';
 import { useAuth, type ApprovalStatus } from '@/contexts/auth-context';
 import { useAsync } from '@/lib/use-async';
-import { formatRelativeTime } from '@/lib/utils';
+import { useI18n } from '@/i18n/i18n-context';
+import type { MessageKey } from '@/i18n/messages/en';
 import { listAccounts, setApproval, type AccountRow } from '@/lib/users';
 
 type Filter = ApprovalStatus | 'all';
 
-const FILTERS: { value: Filter; label: string }[] = [
-  { value: 'pending', label: 'Waiting' },
-  { value: 'approved', label: 'Approved' },
-  { value: 'rejected', label: 'Declined' },
-  { value: 'all', label: 'Everyone' },
+const FILTERS: { value: Filter; label: MessageKey }[] = [
+  { value: 'pending', label: 'adminUsers.waiting' },
+  { value: 'approved', label: 'adminUsers.approved' },
+  { value: 'rejected', label: 'adminUsers.declined' },
+  { value: 'all', label: 'adminUsers.everyone' },
 ];
 
-const STATUS_BADGE: Record<ApprovalStatus, { label: string; variant: 'warning' | 'success' | 'error' }> = {
-  pending: { label: 'Waiting', variant: 'warning' },
-  approved: { label: 'Approved', variant: 'success' },
-  rejected: { label: 'Declined', variant: 'error' },
+const STATUS_BADGE: Record<ApprovalStatus, { label: MessageKey; variant: 'warning' | 'success' | 'error' }> = {
+  pending: { label: 'adminUsers.waiting', variant: 'warning' },
+  approved: { label: 'adminUsers.approved', variant: 'success' },
+  rejected: { label: 'adminUsers.declined', variant: 'error' },
 };
 
 interface PendingDecision {
@@ -35,6 +36,7 @@ interface PendingDecision {
 
 export function AdminUsersPage() {
   const { user: me } = useAuth();
+  const { t, formatRelativeTime } = useI18n();
   const accounts = useAsync(listAccounts, []);
   const [filter, setFilter] = React.useState<Filter>('pending');
   const [busyId, setBusyId] = React.useState<string | null>(null);
@@ -58,8 +60,8 @@ export function AdminUsersPage() {
       await setApproval(account.id, status);
       setNotice(
         status === 'approved'
-          ? `${account.display_name} can now sign in.`
-          : `${account.display_name} was declined and can no longer sign in.`,
+          ? t('adminUsers.approvedNotice', { name: account.display_name })
+          : t('adminUsers.declinedNotice', { name: account.display_name }),
       );
       accounts.reload();
     } catch (e) {
@@ -74,18 +76,18 @@ export function AdminUsersPage() {
     <div className="space-y-6 animate-fade-in">
       <PageHero
         art="admin"
-        eyebrow="Administration"
-        title="Account approvals"
-        description="People confirm their email first, then wait here until you let them in."
+        eyebrow={t('nav.admin')}
+        title={t('nav.accountApprovals')}
+        description={t('adminUsers.description')}
         top={
           <Link to="/admin" className="inline-flex items-center min-h-11 text-sm text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="w-4 h-4 mr-1" aria-hidden="true" />
-            Control room
+            <ArrowLeft className="w-4 h-4 me-1 rtl:-scale-x-100" aria-hidden="true" />
+            {t('adminUsers.back')}
           </Link>
         }
       />
 
-      <div role="tablist" aria-label="Filter accounts" className="flex gap-2 overflow-x-auto pb-1">
+      <div role="tablist" aria-label={t('adminUsers.filterLabel')} className="flex gap-2 overflow-x-auto pb-1">
         {FILTERS.map(({ value, label }) => (
           <button
             key={value}
@@ -99,8 +101,8 @@ export function AdminUsersPage() {
                 : 'bg-background border-border text-foreground hover:bg-muted'
             }`}
           >
-            {label}
-            <span className="ml-2 tabular-nums opacity-80">{accounts.loading ? '' : counts[value]}</span>
+            {t(label)}
+            <span className="ms-2 tabular-nums opacity-80">{accounts.loading ? '' : counts[value]}</span>
           </button>
         ))}
       </div>
@@ -115,17 +117,17 @@ export function AdminUsersPage() {
             <span className="flex-1">{actionError ?? accounts.error}</span>
             {accounts.error && !actionError && (
               <Button variant="outline" size="sm" className="min-h-11" onClick={accounts.reload}>
-                <RefreshCw className="w-4 h-4 mr-2" aria-hidden="true" />
-                Retry
+                <RefreshCw className="w-4 h-4 me-2" aria-hidden="true" />
+                {t('adminUsers.retry')}
               </Button>
             )}
           </CardContent>
         </Card>
       )}
 
-      <section aria-label="Accounts" className="space-y-3">
+      <section aria-label={t('adminUsers.accounts')} className="space-y-3">
         {accounts.loading && (
-          <div className="space-y-2" role="status" aria-label="Loading accounts">
+          <div className="space-y-2" role="status" aria-label={t('adminUsers.loading')}>
             {[0, 1, 2].map((i) => <div key={i} className="skeleton h-20 rounded-xl" />)}
           </div>
         )}
@@ -133,7 +135,7 @@ export function AdminUsersPage() {
           <Card>
             <CardContent className="p-8 text-center text-sm text-muted-foreground">
               <ShieldCheck className="w-8 h-8 mx-auto mb-3 text-primary-600" aria-hidden="true" />
-              {filter === 'pending' ? 'Nobody is waiting for approval.' : 'No accounts in this group.'}
+              {filter === 'pending' ? t('adminUsers.nonePending') : t('adminUsers.noneGroup')}
             </CardContent>
           </Card>
         )}
@@ -147,13 +149,13 @@ export function AdminUsersPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-sm font-semibold">{account.display_name}</h3>
-                    <Badge variant={badge.variant}>{badge.label}</Badge>
-                    {account.role === 'admin' && <Badge variant="secondary">Admin</Badge>}
-                    {isSelf && <Badge variant="outline">You</Badge>}
+                    <Badge variant={badge.variant}>{t(badge.label)}</Badge>
+                    {account.role === 'admin' && <Badge variant="secondary">{t('adminUsers.admin')}</Badge>}
+                    {isSelf && <Badge variant="outline">{t('adminUsers.you')}</Badge>}
                   </div>
-                  <p className="text-xs text-muted-foreground mt-0.5 break-all">{account.email}</p>
+                  <p dir="ltr" className="text-xs text-muted-foreground mt-0.5 break-all text-start">{account.email}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Signed up {formatRelativeTime(account.created_at)}
+                    {t('adminUsers.signedUp', { time: formatRelativeTime(account.created_at) })}
                   </p>
                 </div>
                 {!isSelf && (
@@ -164,8 +166,8 @@ export function AdminUsersPage() {
                         disabled={busy}
                         onClick={() => void decide(account, 'approved')}
                       >
-                        <Check className="w-4 h-4 mr-2" aria-hidden="true" />
-                        {busy ? 'Saving…' : 'Approve'}
+                        <Check className="w-4 h-4 me-2" aria-hidden="true" />
+                        {busy ? t('adminUsers.saving') : t('adminUsers.approve')}
                       </Button>
                     )}
                     {account.approval_status !== 'rejected' && (
@@ -175,8 +177,8 @@ export function AdminUsersPage() {
                         disabled={busy}
                         onClick={() => setConfirming({ account, status: 'rejected' })}
                       >
-                        <X className="w-4 h-4 mr-2" aria-hidden="true" />
-                        {account.approval_status === 'approved' ? 'Revoke' : 'Decline'}
+                        <X className="w-4 h-4 me-2" aria-hidden="true" />
+                        {account.approval_status === 'approved' ? t('adminUsers.revoke') : t('adminUsers.decline')}
                       </Button>
                     )}
                   </div>
@@ -191,23 +193,24 @@ export function AdminUsersPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {confirming?.account.approval_status === 'approved' ? 'Revoke access?' : 'Decline this account?'}
+              {confirming?.account.approval_status === 'approved' ? t('adminUsers.revokeTitle') : t('adminUsers.declineTitle')}
             </DialogTitle>
             <DialogDescription>
-              {confirming?.account.display_name} ({confirming?.account.email}) will not be able to use ShopEz.
-              You can approve them again later.
+              {confirming
+                ? t('adminUsers.confirmBody', { name: confirming.account.display_name, email: confirming.account.email })
+                : null}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" className="min-h-11" onClick={() => setConfirming(null)}>
-              Keep as is
+              {t('adminUsers.keep')}
             </Button>
             <Button
               className="min-h-11"
               disabled={busyId !== null}
               onClick={() => confirming && void decide(confirming.account, confirming.status)}
             >
-              {confirming?.account.approval_status === 'approved' ? 'Revoke access' : 'Decline'}
+              {confirming?.account.approval_status === 'approved' ? t('adminUsers.revokeAccess') : t('adminUsers.decline')}
             </Button>
           </DialogFooter>
         </DialogContent>

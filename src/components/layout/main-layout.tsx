@@ -10,15 +10,17 @@ import { AppSidebar } from './app-sidebar';
 import { MobileNavigation, AppHeader } from './mobile-navigation';
 import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { useI18n } from '@/i18n/i18n-context';
+import type { MessageKey } from '@/i18n/messages/en';
 
-const navItems = [
-  { to: '/', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/catalogue', icon: ShoppingCart, label: 'Product Catalogue' },
-  { to: '/lists', icon: ListChecks, label: 'My Lists' },
-  { to: '/shared', icon: Users, label: 'Shared With Me' },
-  { to: '/history', icon: Clock, label: 'History' },
-  { to: '/notifications', icon: Bell, label: 'Notifications' },
-  { to: '/profile', icon: User, label: 'Profile' },
+const navItems: { to: string; icon: typeof LayoutDashboard; label: MessageKey }[] = [
+  { to: '/', icon: LayoutDashboard, label: 'nav.dashboard' },
+  { to: '/catalogue', icon: ShoppingCart, label: 'nav.catalogue' },
+  { to: '/lists', icon: ListChecks, label: 'nav.lists' },
+  { to: '/shared', icon: Users, label: 'nav.shared' },
+  { to: '/history', icon: Clock, label: 'nav.history' },
+  { to: '/notifications', icon: Bell, label: 'nav.notifications' },
+  { to: '/profile', icon: User, label: 'nav.profile' },
 ];
 
 /** Going deeper (list to its detail) slides in from the right, going back from the left, siblings fade up. */
@@ -43,6 +45,7 @@ function routeDepth(pathname: string) {
 export function MainLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { user, logout } = useAuth();
+  const { t } = useI18n();
   const location = useLocation();
   const isAdmin = user?.role === 'admin';
   const unreadNotifications = useUnreadNotifications();
@@ -68,22 +71,22 @@ export function MainLayout() {
 
       {/* Mobile Sidebar Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Navigation menu">
+        <div className="lg:hidden fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={t('nav.menu')}>
           <div
             className="absolute inset-0 bg-foreground/50"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="absolute left-0 top-0 bottom-0 w-72 bg-background shadow-xl rounded-r-3xl animate-slide-in">
+          <div className="absolute start-0 top-0 bottom-0 w-72 bg-background shadow-xl rounded-e-3xl animate-slide-in">
             <div className="flex items-center justify-between px-4 h-14 border-b border-border">
               <div className="flex items-center gap-2">
                 <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-primary-600 text-white">
                   <ShoppingBag className="w-5 h-5" aria-hidden="true" />
                 </div>
-                <span className="font-display font-semibold tracking-tight">Smart Shopping</span>
+                <span className="font-display font-semibold tracking-tight">{t('brand.name')}</span>
               </div>
               <button
                 onClick={() => setMobileMenuOpen(false)}
-                aria-label="Close menu"
+                aria-label={t('nav.closeMenu')}
                 className="flex items-center justify-center w-11 h-11 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
               >
                 <X className="w-5 h-5" />
@@ -106,7 +109,7 @@ export function MainLayout() {
                   }
                 >
                   <item.icon className="w-5 h-5" aria-hidden="true" />
-                  <span>{item.label}</span>
+                  <span>{t(item.label)}</span>
                 </NavLink>
               ))}
               {isAdmin && (
@@ -125,7 +128,7 @@ export function MainLayout() {
                     }
                   >
                     <Shield className="w-5 h-5" />
-                    <span>Administration</span>
+                    <span>{t('nav.admin')}</span>
                   </NavLink>
                   <NavLink
                     to="/admin/users"
@@ -140,12 +143,12 @@ export function MainLayout() {
                     }
                   >
                     <UserCheck className="w-5 h-5" aria-hidden="true" />
-                    <span>Account approvals</span>
+                    <span>{t('nav.accountApprovals')}</span>
                   </NavLink>
                 </>
               )}
             </nav>
-            <div className="absolute bottom-0 left-0 right-0 p-3 bg-background rounded-br-3xl">
+            <div className="absolute bottom-0 start-0 end-0 p-3 bg-background rounded-ee-3xl">
               <div className="flex items-center gap-3 px-3 py-2">
                 <Avatar className="w-8 h-8">
                   <AvatarFallback name={user?.display_name} />
@@ -156,7 +159,7 @@ export function MainLayout() {
                 </div>
                 <button
                   onClick={logout}
-                  aria-label="Log out"
+                  aria-label={t('nav.logout')}
                   className="flex items-center justify-center w-11 h-11 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
                 >
                   <LogOut className="w-4 h-4" aria-hidden="true" />
@@ -168,8 +171,8 @@ export function MainLayout() {
       )}
 
       {/* Main Content */}
-      <main className="lg:ml-72 min-h-screen pb-28 lg:pb-0">
-        <div className="p-4 md:p-6 lg:p-8 lg:pl-5 max-w-7xl mx-auto">
+      <main className="lg:ms-72 min-h-screen pb-28 lg:pb-0">
+        <div className="p-4 md:p-6 lg:p-8 lg:ps-5 max-w-7xl mx-auto">
           <AnimatePresence mode="wait" initial={false} custom={direction}>
             <motion.div
               key={location.pathname}
