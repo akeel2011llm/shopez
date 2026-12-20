@@ -181,7 +181,7 @@ function PurchaseDialog({
         <div className="flex gap-2 pt-2">
           <Button variant="outline" className="flex-1" onClick={onCancel} disabled={busy}>Cancel</Button>
           <Button className="flex-1" onClick={confirm} disabled={busy}>
-            {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
+            {busy ? <Loader2 className="w-4 h-4 me-2 animate-spin" /> : <CheckCircle2 className="w-4 h-4 me-2" />}
             {busy ? 'Saving…' : 'Confirm'}
           </Button>
         </div>
@@ -242,14 +242,14 @@ function ShopperProductCard({
         <div aria-hidden="true" className="absolute inset-0 overflow-hidden rounded-2xl">
           <motion.div
             style={{ opacity: buyOpacity }}
-            className="absolute inset-0 flex items-center justify-start gap-2 bg-success-100 pl-5 text-sm font-semibold text-success-700"
+            className="absolute inset-0 flex items-center justify-start gap-2 bg-success-100 ps-5 text-sm font-semibold text-success-700"
           >
             <CheckCircle2 className="w-6 h-6" />
             Bought
           </motion.div>
           <motion.div
             style={{ opacity: skipOpacity }}
-            className="absolute inset-0 flex items-center justify-end gap-2 bg-muted pr-5 text-sm font-semibold text-muted-foreground"
+            className="absolute inset-0 flex items-center justify-end gap-2 bg-muted pe-5 text-sm font-semibold text-muted-foreground"
           >
             Skip
             <SkipForward className="w-6 h-6" />
@@ -304,7 +304,7 @@ function ShopperProductCard({
               <p className="text-sm font-semibold text-success-700 mt-1">
                 Paid: {formatBHD(item.actual_price)}
                 {item.purchased_quantity !== null && item.purchased_quantity !== item.quantity && (
-                  <span className="text-xs font-normal text-muted-foreground ml-2">
+                  <span className="text-xs font-normal text-muted-foreground ms-2">
                     (Qty: {item.purchased_quantity})
                   </span>
                 )}
@@ -386,7 +386,7 @@ function ShopperProductCard({
             <button
               onClick={() => onStatusChange(item.id, 'pending')}
               disabled={busy}
-              className="flex min-h-11 items-center gap-1.5 pr-3 text-sm text-muted-foreground hover:text-foreground disabled:opacity-50"
+              className="flex min-h-11 items-center gap-1.5 pe-3 text-sm text-muted-foreground hover:text-foreground disabled:opacity-50"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Undo
@@ -539,7 +539,7 @@ export function ShopperModePage() {
           <Button
             variant="ghost"
             size="icon"
-            className="h-11 w-11 -ml-2"
+            className="h-11 w-11 -ms-2"
             aria-label="Back to the list"
             onClick={() => navigate(`/lists/${listId}`)}
           >
@@ -549,7 +549,7 @@ export function ShopperModePage() {
             <h1 className="font-semibold text-sm truncate">{theList.name}</h1>
             <p className="text-xs text-muted-foreground">{purchasedCount} of {totalItems} items</p>
           </div>
-          <div className="text-right">
+          <div className="text-end">
             <p className="text-sm font-bold text-success-600">{formatBHD(runningTotal)}</p>
             <p className="text-xs text-muted-foreground">spent so far</p>
           </div>
@@ -579,7 +579,7 @@ export function ShopperModePage() {
           <h3 className="font-semibold text-success-700">Every item is dealt with</h3>
           <p className="text-sm text-success-700 mt-1">Total spent: {formatBHD(runningTotal)}</p>
           <Button className="mt-3" onClick={() => navigate(`/lists/${listId}`)}>
-            View Summary <ArrowRight className="w-4 h-4 ml-2" />
+            View Summary <ArrowRight className="w-4 h-4 ms-2" />
           </Button>
         </div>
       )}
@@ -632,7 +632,7 @@ export function ShopperModePage() {
               <CheckCircle2 className="w-3.5 h-3.5 text-success-700" aria-hidden="true" />
               Done ({completedItems.length})
               <ChevronDown
-                className={cn('ml-auto w-4 h-4 transition-transform', !showCompleted && '-rotate-90')}
+                className={cn('ms-auto w-4 h-4 transition-transform', !showCompleted && '-rotate-90')}
                 aria-hidden="true"
               />
             </button>
@@ -656,7 +656,7 @@ export function ShopperModePage() {
       </div>
 
       {/* Sticky Bottom Summary */}
-      <div className="fixed bottom-16 lg:bottom-0 left-0 right-0 lg:left-64 bg-background border-t border-border shadow-lg z-20">
+      <div className="fixed bottom-16 lg:bottom-0 start-0 end-0 lg:start-64 bg-background border-t border-border shadow-lg z-20">
         <div className="flex items-center justify-between px-4 py-3">
           <div>
             <p className="text-xs text-muted-foreground">Running Total</p>

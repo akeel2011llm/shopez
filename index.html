@@ -14,7 +14,7 @@
     <link rel="apple-touch-icon" href="/icons/icon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <style>
       html, body {
         margin: 0;
@@ -66,6 +66,15 @@
     </style>
   </head>
   <body>
+    <script>
+      // Apply the saved language before first paint so RTL pages never flash LTR.
+      try {
+        var saved = localStorage.getItem('shopez.locale');
+        var lang = saved === 'ar' || saved === 'en' ? saved : (navigator.language || '').toLowerCase().indexOf('ar') === 0 ? 'ar' : 'en';
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+      } catch (e) {}
+    </script>
     <div id="root">
       <div class="app-loading">
         <div class="app-loading-icon" aria-hidden="true">S</div>

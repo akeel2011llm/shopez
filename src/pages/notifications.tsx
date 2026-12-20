@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHero } from '@/components/ui/page-hero';
 import { ListSkeleton } from '@/components/ui/skeleton';
-import { cn, formatRelativeTime } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+import { useI18n } from '@/i18n/i18n-context';
 import { useAsync } from '@/lib/use-async';
 import { listNotifications, markRead, markAllRead } from '@/lib/notifications';
 import type { NotificationType } from '@/types';
@@ -36,6 +37,7 @@ const colorMap: Record<NotificationType, string> = {
 };
 
 export function NotificationsPage() {
+  const { t, tp, formatRelativeTime } = useI18n();
   const notifications = useAsync(() => listNotifications(), []);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,23 +72,23 @@ export function NotificationsPage() {
     <div className="space-y-5 animate-fade-in">
       <PageHero
         art="notifications"
-        title="Notifications"
+        title={t('notifications.title')}
         description={
           <span aria-live="polite">
             {notifications.loading
-              ? 'Loading…'
+              ? t('common.loading')
               : notifications.error
-                ? 'Could not load your notifications'
+                ? t('notifications.loadError')
                 : unreadCount === 0
-                  ? 'You are all caught up'
-                  : `${unreadCount} unread notification${unreadCount !== 1 ? 's' : ''}`}
+                  ? t('notifications.caughtUp')
+                  : tp('plural.unread', unreadCount)}
           </span>
         }
         actions={
           unreadCount > 0 ? (
             <Button variant="outline" className="h-11 shrink-0 bg-background/70" onClick={readAll} disabled={busy}>
-              {busy && <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />}
-              {busy ? 'Marking…' : 'Mark all as read'}
+              {busy && <Loader2 className="w-4 h-4 me-2 animate-spin" aria-hidden="true" />}
+              {busy ? t('notifications.marking') : t('notifications.markAll')}
             </Button>
           ) : undefined
         }
@@ -99,21 +101,21 @@ export function NotificationsPage() {
           <CardContent className="p-4 flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-warning shrink-0 mt-0.5" />
             <div className="flex-1">
-              <p className="text-sm font-medium">That did not load</p>
+              <p className="text-sm font-medium">{t('common.loadFailed')}</p>
               <p className="text-xs text-muted-foreground mt-0.5 break-words">{notifications.error}</p>
             </div>
-            <Button variant="outline" className="h-11" onClick={notifications.reload}>Try again</Button>
+            <Button variant="outline" className="h-11" onClick={notifications.reload}>{t('common.tryAgain')}</Button>
           </CardContent>
         </Card>
       ) : notifications.loading && rows.length === 0 ? (
-        <ListSkeleton rows={4} label="Loading your notifications" />
+        <ListSkeleton rows={4} label={t('notifications.loadingLabel')} />
       ) : rows.length === 0 ? (
         <Card>
           <CardContent className="py-8">
             <EmptyState
               illustration="notifications"
-              title="Nothing to catch up on"
-              description="Updates about your lists will show up here."
+              title={t('notifications.emptyTitle')}
+              description={t('notifications.emptyDesc')}
             />
           </CardContent>
         </Card>
@@ -137,7 +139,7 @@ export function NotificationsPage() {
                       {!notif.is_read && (
                         <>
                           <span className="w-2 h-2 rounded-full bg-primary-600 shrink-0" aria-hidden="true" />
-                          <span className="sr-only">Unread</span>
+                          <span className="sr-only">{t('notifications.unreadSr')}</span>
                         </>
                       )}
                     </div>
@@ -147,8 +149,8 @@ export function NotificationsPage() {
                     </p>
                   </div>
                   {!notif.is_read && (
-                    <Button variant="ghost" className="h-11 -my-2 -mr-2 shrink-0" onClick={() => readOne(notif.id)}>
-                      Mark read
+                    <Button variant="ghost" className="h-11 -my-2 -me-2 shrink-0" onClick={() => readOne(notif.id)}>
+                      {t('notifications.markRead')}
                     </Button>
                   )}
                 </CardContent>

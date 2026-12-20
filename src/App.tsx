@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ShoppingBag } from 'lucide-react';
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
+import { I18nProvider, useI18n } from '@/i18n/i18n-context';
 import { MainLayout } from '@/components/layout/main-layout';
 import { DashboardPage } from '@/pages/dashboard';
 import { CataloguePage } from '@/pages/catalogue';
@@ -16,12 +17,13 @@ import { LoginPage, RegisterPage, ForgotPasswordPage } from '@/pages/auth';
 
 function AccessStatusScreen({ message }: { message: string }) {
   const { logout } = useAuth();
+  const { t } = useI18n();
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
       <div className="max-w-sm text-center space-y-4">
         <p className="text-sm text-muted-foreground" role="status">{message}</p>
         <button type="button" className="btn-ghost" onClick={() => void logout()}>
-          Sign out
+          {t('profile.signOut')}
         </button>
       </div>
     </div>
@@ -38,6 +40,7 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { access, isLoading } = useAuth();
+  const { t } = useI18n();
 
   if (isLoading) {
     return (
@@ -46,7 +49,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
           <div className="w-11 h-11 rounded-xl bg-primary-600 flex items-center justify-center text-white animate-pulse">
             <ShoppingBag className="w-5 h-5" aria-hidden="true" />
           </div>
-          <p className="text-sm text-muted-foreground" role="status">Loading…</p>
+          <p className="text-sm text-muted-foreground" role="status">{t('common.loading')}</p>
         </div>
       </div>
     );
@@ -56,16 +59,16 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
     return <Navigate to="/login" replace />;
   }
   if (access === 'unconfirmed') {
-    return <AccessStatusScreen message="Confirm your email address using the link we sent, then sign in again." />;
+    return <AccessStatusScreen message={t('access.unconfirmed')} />;
   }
   if (access === 'pending') {
-    return <AccessStatusScreen message="Your account is waiting for administrator approval." />;
+    return <AccessStatusScreen message={t('access.pending')} />;
   }
   if (access === 'rejected') {
-    return <AccessStatusScreen message="Your account request was not approved. Contact the administrator." />;
+    return <AccessStatusScreen message={t('access.rejected')} />;
   }
   if (access === 'inactive') {
-    return <AccessStatusScreen message="This account is deactivated. Contact the administrator." />;
+    return <AccessStatusScreen message={t('access.inactive')} />;
   }
 
   return <>{children}</>;
@@ -132,10 +135,12 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <AppRoutes />
-      </AuthProvider>
-    </BrowserRouter>
+    <I18nProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </BrowserRouter>
+    </I18nProvider>
   );
 }
