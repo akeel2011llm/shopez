@@ -5,35 +5,32 @@ export function useServiceWorker() {
   const [isUpdateAvailable, setIsUpdateAvailable] = useState(false);
 
   useEffect(() => {
-    // Register service worker
-    if ('serviceWorker' in navigator) {
+    // Development builds are served unhashed, so a cache-first worker would hide edits.
+    if (import.meta.env.PROD && 'serviceWorker' in navigator) {
       navigator.serviceWorker
         .register('/sw.js')
         .then((registration) => {
-          // Check for updates
+          if (registration.waiting && navigator.serviceWorker.controller) {
+            setIsUpdateAvailable(true);
+          }
           registration.addEventListener('updatefound', () => {
             const newWorker = registration.installing;
-            if (newWorker) {
-              newWorker.addEventListener('statechange', () => {
-                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                  setIsUpdateAvailable(true);
-                }
-              });
-            }
+            newWorker?.addEventListener('statechange', () => {
+              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                setIsUpdateAvailable(true);
+              }
+            });
           });
         })
         .catch((error) => {
-          console.log('SW registration failed:', error);
+          console.error('Service worker registration failed:', error);
         });
     }
 
-    // Online/Offline detection
     const handleOnline = () => setIsOffline(false);
     const handleOffline = () => setIsOffline(true);
-
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
-
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
@@ -41,14 +38,18 @@ export function useServiceWorker() {
   }, []);
 
   const applyUpdate = useCallback(() => {
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistration().then((registration) => {
-        if (registration?.waiting) {
-          registration.waiting.postMessage({ type: 'SKIP_WAITING' });
-          window.location.reload();
-        }
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.getRegistration().then((registration) => {
+      if (!registration?.waiting) {
+        window.location.reload();
+        return;
+      }
+      // Reload only once the new worker controls the page, otherwise the old one answers again.
+      navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), {
+        once: true,
       });
-    }
+      registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+    });
   }, []);
 
   return { isOffline, isUpdateAvailable, applyUpdate };

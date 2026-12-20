@@ -6,13 +6,23 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/auth-context';
 
+function isAuthErrorCode(error: unknown, code: string): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && (error as { code?: unknown }).code === code;
+}
+
+function isNetworkError(error: unknown): boolean {
+  return error instanceof Error && /failed to fetch|network|load failed/i.test(error.message);
+}
+
 export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-  const { login } = useAuth();
+  const [needsConfirmation, setNeedsConfirmation] = useState(false);
+  const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const { login, resendConfirmation } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -23,13 +33,33 @@ export function LoginPage() {
     }
     setIsLoading(true);
     setError('');
+    setNeedsConfirmation(false);
+    setResendState('idle');
     try {
       await login(email, password);
       navigate('/');
-    } catch {
-      setError('Invalid email or password');
+    } catch (err) {
+      if (isAuthErrorCode(err, 'email_not_confirmed')) {
+        setNeedsConfirmation(true);
+        setError('Your email address is not confirmed yet. Open the link we emailed you, or request a new one.');
+      } else if (isNetworkError(err)) {
+        setError('Could not reach the server. Check your connection and try again.');
+      } else {
+        setError('Invalid email or password');
+      }
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    setResendState('sending');
+    try {
+      await resendConfirmation(email);
+      setResendState('sent');
+    } catch {
+      setResendState('idle');
+      setError('Could not send the confirmation email. Wait a minute and try again.');
     }
   };
 
@@ -60,15 +90,28 @@ export function LoginPage() {
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               {error && (
-                <div className="p-3 rounded-lg bg-accent/10 border border-accent/30 text-sm text-accent">
-                  {error}
+                <div role="alert" className="p-3 rounded-lg bg-accent/10 border border-accent/30 text-sm text-accent space-y-2">
+                  <p>{error}</p>
+                  {needsConfirmation && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="min-h-11"
+                      disabled={resendState !== 'idle'}
+                      onClick={() => void handleResend()}
+                    >
+                      {resendState === 'sending' ? 'Sending…' : resendState === 'sent' ? 'Email sent' : 'Resend confirmation email'}
+                    </Button>
+                  )}
                 </div>
               )}
               <div>
-                <label className="text-sm font-medium mb-1.5 block">Email</label>
+                <label htmlFor="login-email" className="text-sm font-medium mb-1.5 block">Email</label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
                   <Input
+                    id="login-email"
                     type="email"
                     placeholder="you@example.com"
                     value={email}
@@ -79,32 +122,30 @@ export function LoginPage() {
                 </div>
               </div>
               <div>
-                <label className="text-sm font-medium mb-1.5 block">Password</label>
+                <label htmlFor="login-password" className="text-sm font-medium mb-1.5 block">Password</label>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
                   <Input
+                    id="login-password"
                     type={showPassword ? 'text' : 'password'}
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="pl-9 pr-9"
+                    className="pl-9 pr-11"
                     autoComplete="current-password"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-0 top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground"
                   >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
                 </div>
               </div>
-              <div className="flex items-center justify-between">
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" className="rounded border-border" />
-                  Remember me
-                </label>
-                <Link to="/forgot-password" className="text-sm text-primary-600 hover:underline">
+              <div className="flex justify-end">
+                <Link to="/forgot-password" className="inline-flex items-center min-h-11 text-sm text-primary-600 hover:underline">
                   Forgot password?
                 </Link>
               </div>
@@ -139,6 +180,7 @@ export function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [submitted, setSubmitted] = useState(false);
   const { register } = useAuth();
   const navigate = useNavigate();
 
@@ -159,15 +201,47 @@ export function RegisterPage() {
     setIsLoading(true);
     setError('');
     try {
-      await register(email, password, displayName);
+      const { needsEmailConfirmation } = await register(email, password, displayName);
       // Access is granted only after email confirmation and administrator approval.
-      navigate('/login');
-    } catch {
-      setError('Registration failed. Please try again.');
+      if (needsEmailConfirmation) setSubmitted(true);
+      else navigate('/');
+    } catch (err) {
+      setError(
+        isNetworkError(err)
+          ? 'Could not reach the server. Check your connection and try again.'
+          : 'Registration failed. Please try again.',
+      );
     } finally {
       setIsLoading(false);
     }
   };
+
+  if (submitted) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
+        <Card className="w-full max-w-sm">
+          <CardHeader className="text-center pb-2">
+            <div className="w-12 h-12 rounded-full bg-primary-100 flex items-center justify-center mx-auto mb-2">
+              <Mail className="w-6 h-6 text-primary-700" aria-hidden="true" />
+            </div>
+            <CardTitle className="text-xl">Check your email</CardTitle>
+            <CardDescription>
+              We sent a confirmation link to <strong>{email}</strong>.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4 text-center">
+            <p className="text-sm text-muted-foreground">
+              After you confirm, an administrator still needs to approve your account before you can
+              sign in to use ShopEz.
+            </p>
+            <Button variant="outline" className="w-full min-h-11" asChild>
+              <Link to="/login">Back to Sign In</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
@@ -270,10 +344,27 @@ export function RegisterPage() {
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+  const { requestPasswordReset } = useAuth();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSent(true);
+    setIsLoading(true);
+    setError('');
+    try {
+      await requestPasswordReset(email.trim());
+      // Same message whether or not the address has an account, so this form cannot be used to probe for accounts.
+      setSent(true);
+    } catch (err) {
+      setError(
+        isNetworkError(err)
+          ? 'Could not reach the server. Check your connection and try again.'
+          : 'Could not send the reset email. Wait a minute and try again.',
+      );
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -302,20 +393,27 @@ export function ForgotPasswordPage() {
                   <Mail className="w-6 h-6 text-primary-700" />
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  We've sent a password reset link to <strong>{email}</strong>
+                  If an account exists for <strong>{email}</strong>, a reset link is on its way.
                 </p>
                 <Button variant="outline" className="w-full" asChild>
                   <Link to="/login">Back to Sign In</Link>
                 </Button>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+                {error && (
+                  <div role="alert" className="p-3 rounded-lg bg-accent/10 border border-accent/30 text-sm text-accent">
+                    {error}
+                  </div>
+                )}
                 <div>
-                  <label className="text-sm font-medium mb-1.5 block">Email</label>
+                  <label htmlFor="forgot-email" className="text-sm font-medium mb-1.5 block">Email</label>
                   <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
                     <Input
+                      id="forgot-email"
                       type="email"
+                      autoComplete="email"
                       placeholder="you@example.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
@@ -324,9 +422,11 @@ export function ForgotPasswordPage() {
                     />
                   </div>
                 </div>
-                <Button type="submit" className="w-full">Send Reset Link</Button>
+                <Button type="submit" className="w-full min-h-11" disabled={isLoading}>
+                  {isLoading ? 'Sending…' : 'Send Reset Link'}
+                </Button>
                 <div className="text-center">
-                  <Link to="/login" className="text-sm text-primary-600 hover:underline">
+                  <Link to="/login" className="inline-flex items-center min-h-11 text-sm text-primary-600 hover:underline">
                     Back to Sign In
                   </Link>
                 </div>

@@ -1,14 +1,16 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, ShoppingCart, ListChecks, User, Menu, Bell } from 'lucide-react';
+import { LayoutDashboard, ShoppingCart, ListChecks, Users, Menu, Bell, MoreHorizontal } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 
+// Four everyday destinations plus "More". History, Notifications and Profile
+// live in the drawer that "More" opens (and Notifications also has the header bell).
 const mobileNavItems = [
   { to: '/', icon: LayoutDashboard, label: 'Home' },
   { to: '/catalogue', icon: ShoppingCart, label: 'Catalogue' },
   { to: '/lists', icon: ListChecks, label: 'Lists' },
-  { to: '/profile', icon: User, label: 'Profile' },
+  { to: '/shared', icon: Users, label: 'Shared' },
 ];
 
 interface MobileNavigationProps {
@@ -58,6 +60,22 @@ export function MobileNavigation({ onMenuClick, unreadNotifications }: MobileNav
             )}
           </NavLink>
         ))}
+        <button
+          type="button"
+          onClick={onMenuClick}
+          aria-label={unreadNotifications > 0 ? `More, ${unreadNotifications} unread notifications` : 'More'}
+          className="flex flex-col items-center justify-center gap-0.5 px-2 min-h-11 min-w-16 rounded-full text-background/60 transition-colors hover:text-background"
+        >
+          <span className="relative flex items-center justify-center h-8 w-14">
+            <MoreHorizontal className="w-5 h-5" aria-hidden="true" />
+            {unreadNotifications > 0 && (
+              <span className="absolute top-0 right-2 flex items-center justify-center min-w-4 h-4 px-1 rounded-full bg-accent text-white text-xs font-bold leading-none">
+                {unreadNotifications > 9 ? '9+' : unreadNotifications}
+              </span>
+            )}
+          </span>
+          <span className="text-xs font-medium">More</span>
+        </button>
       </div>
     </nav>
   );

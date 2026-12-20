@@ -2,11 +2,12 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard, ShoppingCart, ListChecks, Users, Clock,
-  Bell, User, Shield, LogOut, ShoppingBag
+  Bell, User, Shield, LogOut, ShoppingBag, UserCheck
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/auth-context';
+import { useUnreadNotifications } from '@/hooks/use-unread-notifications';
 import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
@@ -21,7 +22,8 @@ const navItems = [
 ];
 
 const adminItems = [
-  { to: '/admin', icon: Shield, label: 'Administration' },
+  { to: '/admin', icon: Shield, label: 'Administration', end: true },
+  { to: '/admin/users', icon: UserCheck, label: 'Account approvals', end: false },
 ];
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -43,6 +45,7 @@ function ActivePill() {
 export function AppSidebar() {
   const { user, logout } = useAuth();
   const isAdmin = user?.role === 'admin';
+  const unreadNotifications = useUnreadNotifications();
 
   return (
     <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-3 lg:left-3 rounded-3xl bg-background shadow-card">
@@ -68,9 +71,12 @@ export function AppSidebar() {
                 {isActive && <ActivePill />}
                 <item.icon className="w-5 h-5 shrink-0 transition-transform group-hover:-rotate-6 group-hover:scale-110" aria-hidden="true" />
                 <span>{item.label}</span>
-                {item.to === '/notifications' && (
-                  <span className="ml-auto flex items-center justify-center min-w-5 h-5 px-1 rounded-full bg-primary-600 text-white text-xs font-bold">
-                    2
+                {item.to === '/notifications' && unreadNotifications > 0 && (
+                  <span
+                    className="ml-auto flex items-center justify-center min-w-5 h-5 px-1 rounded-full bg-primary-600 text-white text-xs font-bold"
+                    aria-label={`${unreadNotifications} unread`}
+                  >
+                    {unreadNotifications > 99 ? '99+' : unreadNotifications}
                   </span>
                 )}
               </>
@@ -83,7 +89,7 @@ export function AppSidebar() {
             <Separator className="my-3" />
             <p className="px-3 py-1 text-xs font-medium text-muted-foreground">Admin</p>
             {adminItems.map((item) => (
-              <NavLink key={item.to} to={item.to} className={linkClass}>
+              <NavLink key={item.to} to={item.to} end={item.end} className={linkClass}>
                 {({ isActive }) => (
                   <>
                     {isActive && <ActivePill />}
