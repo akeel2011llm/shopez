@@ -31,13 +31,16 @@ import { cn } from '@/lib/utils';
 import { useI18n } from '@/i18n/i18n-context';
 import { useOfferLabels } from '@/i18n/use-offer-labels';
 import { useAsync } from '@/lib/use-async';
+import { useAuth } from '@/contexts/auth-context';
 import {
-  listOffers, listOfferStores, type Offer,
+  listOffers, listOfferStores, listOffersForMatching, type Offer,
 } from '@/lib/offers';
+import { buildComparison, type ComparisonGroup } from '@/lib/offer-matching';
+import { ComparisonSummary, CompareLink } from '@/components/price-comparison';
 import { plannableLists, addItem } from '@/lib/lists';
 import type { ShoppingList } from '@/types';
 
-function FreshnessBadge({ offer }: { offer: Offer }) {
+export function FreshnessBadge({ offer }: { offer: Offer }) {
   const { t } = useI18n();
   if (offer.freshness === 'fresh') {
     return (
@@ -61,7 +64,7 @@ function FreshnessBadge({ offer }: { offer: Offer }) {
 }
 
 /** Picks which of the caller's lists an offer goes onto. */
-function AddToListPanel({ offer, onClose }: { offer: Offer; onClose: () => void }) {
+export function AddToListPanel({ offer, onClose }: { offer: Offer; onClose: () => void }) {
   const { t, formatRelativeTime } = useI18n();
   const { priceLabel } = useOfferLabels();
   const lists = useAsync(() => plannableLists(), []);
@@ -142,7 +145,9 @@ function AddToListPanel({ offer, onClose }: { offer: Offer; onClose: () => void 
   );
 }
 
-function OfferCard({ offer, onAdd }: { offer: Offer; onAdd: (o: Offer) => void }) {
+function OfferCard({
+  offer, group, onAdd,
+}: { offer: Offer; group?: ComparisonGroup<Offer>; onAdd: (o: Offer) => void }) {
   const { t } = useI18n();
   const { priceLabel, freshnessText } = useOfferLabels();
   return (
@@ -186,6 +191,12 @@ function OfferCard({ offer, onAdd }: { offer: Offer; onAdd: (o: Offer) => void }
             </div>
             <p className="text-xs text-muted-foreground leading-snug mt-0.5">{freshnessText(offer)}</p>
           </div>
+          {group && (
+            <div className="rounded-lg bg-muted/60 px-2.5 pt-2 pb-0.5">
+              <ComparisonSummary group={group} offer={offer} />
+              <CompareLink group={group} />
+            </div>
+          )}
           <div className="flex items-center justify-between pt-2 gap-2 border-t border-border">
             <a
               href={offer.product_url}
@@ -213,6 +224,7 @@ function OfferCard({ offer, onAdd }: { offer: Offer; onAdd: (o: Offer) => void }
 }
 
 export function CataloguePage() {
+  const { isAdmin } = useAuth();
   const { t, tp } = useI18n();
   const { priceLabel, freshnessText } = useOfferLabels();
   const [searchQuery, setSearchQuery] = useState('');
@@ -228,6 +240,11 @@ export function CataloguePage() {
     [searchQuery, store]
   );
   const stores = useAsync(() => listOfferStores(), []);
+
+  // Matching reads every store's offers, not the filtered page above. If it
+  // fails the catalogue still works; items just show no comparison.
+  const everyOffer = useAsync(() => listOffersForMatching(), []);
+  const comparison = useMemo(() => buildComparison(everyOffer.data ?? []), [everyOffer.data]);
 
   const rows = useMemo(() => {
     const result = [...(offers.data ?? [])];
@@ -349,18 +366,36 @@ export function CataloguePage() {
               description={
                 searchQuery || store
                   ? t('catalogue.noMatchDesc')
-                  : t('catalogue.emptyDesc')
+                  : isAdmin
+                    ? t('catalogue.emptyDescAdmin')
+                    : t('catalogue.emptyDescMember')
+              }
+              action={
+                !searchQuery && !store && isAdmin ? (
+                  <Button asChild className="min-h-11">
+                    <Link to="/admin/sources">{t('catalogue.addWebsite')}</Link>
+                  </Button>
+                ) : undefined
               }
             />
           </CardContent>
         </Card>
       ) : view === 'grid' ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          {rows.map(offer => <OfferCard key={offer.id} offer={offer} onAdd={setAdding} />)}
+          {rows.map(offer => (
+            <OfferCard
+              key={offer.id}
+              offer={offer}
+              group={comparison.byOfferId.get(offer.id)}
+              onAdd={setAdding}
+            />
+          ))}
         </div>
       ) : (
         <div className="space-y-2">
-          {rows.map(offer => (
+          {rows.map(offer => {
+            const group = comparison.byOfferId.get(offer.id);
+            return (
             <Card key={offer.id}>
               <CardContent className="p-3 flex items-center gap-3">
                 <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center shrink-0 overflow-hidden">
@@ -374,6 +409,12 @@ export function CataloguePage() {
                     {offer.store}
                     {offer.pack_size ? ` • ${offer.pack_size}` : ''} • {freshnessText(offer)}
                   </p>
+                  {group && (
+                    <div className="mt-1">
+                      <ComparisonSummary group={group} offer={offer} />
+                      <CompareLink group={group} />
+                    </div>
+                  )}
                 </div>
                 <div className="text-end shrink-0">
                   <p className={cn(
@@ -390,7 +431,8 @@ export function CataloguePage() {
                 </Button>
               </CardContent>
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
 

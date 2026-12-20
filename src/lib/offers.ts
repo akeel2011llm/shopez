@@ -76,6 +76,34 @@ export async function listOffers(query: OfferQuery = {}): Promise<Offer[]> {
   return (data ?? []) as unknown as Offer[];
 }
 
+const MATCHING_PAGE = 1000;
+const MATCHING_MAX_PAGES = 5;
+
+/**
+ * Every observed offer, unfiltered, for linking products across stores.
+ *
+ * Matching has to see all stores at once: the catalogue's own search and store
+ * filter would otherwise hide the other half of a comparison. PostgREST caps a
+ * response at 1000 rows, so this reads in pages, up to 5000 offers.
+ */
+export async function listOffersForMatching(): Promise<Offer[]> {
+  const all: Offer[] = [];
+  for (let page = 0; page < MATCHING_MAX_PAGES; page++) {
+    const from = page * MATCHING_PAGE;
+    const { data, error } = await supabase
+      .from('scraped_offers')
+      .select(OFFER_COLUMNS)
+      // A total order, so pages neither repeat nor skip a row.
+      .order('id', { ascending: true })
+      .range(from, from + MATCHING_PAGE - 1);
+    if (error) throw new OfferError(`Could not compare prices: ${error.message}`);
+    const rows = (data ?? []) as unknown as Offer[];
+    all.push(...rows);
+    if (rows.length < MATCHING_PAGE) break;
+  }
+  return all;
+}
+
 /** The stores that have any observed offer, for a filter row. */
 export async function listOfferStores(): Promise<string[]> {
   const { data, error } = await supabase

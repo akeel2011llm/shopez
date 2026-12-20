@@ -405,7 +405,9 @@ describe('runOneJob: cancellation mid-run', () => {
     };
     await run(store, { heartbeatMs: 25 });
     expect(store.heartbeats).toBeGreaterThan(0);
-  });
+    // Each page waits several scroll steps to be sure a lazy loader is finished,
+    // so two pages take longer than vitest's default 5s.
+  }, 20_000);
 });
 
 describe('pageProblems: what explains an empty run without echoing the page', () => {

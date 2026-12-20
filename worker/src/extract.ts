@@ -310,11 +310,14 @@ async function looksLikeBotWall(page: Page): Promise<boolean> {
   return result === true;
 }
 
-function mapAvailability(raw: string | null): ExtractedProduct['availability'] {
+export function mapAvailability(raw: string | null): ExtractedProduct['availability'] {
   if (!raw) return 'unknown';
   const text = raw.toLowerCase();
   if (/out of stock|unavailable|sold out|غير متوفر|نفذ/.test(text)) return 'out_of_stock';
   if (/in stock|available|متوفر/.test(text)) return 'in_stock';
+  // A purchasable card shows a cart button. Only the whole label counts, so
+  // "Add a note" or "Address" in free text is never read as stock.
+  if (/^\s*(add( to (cart|basket|bag|trolley))?|buy( now)?|اضف للسلة|أضف إلى السلة)\s*$/.test(text)) return 'in_stock';
   return 'unknown';
 }
 

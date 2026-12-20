@@ -185,7 +185,10 @@ export function parseBhd(input: string | number | null | undefined): MoneyParse 
     return fail('empty', raw);
   }
 
-  let s = normalizeNumerals(raw);
+  // Some shops draw the whole and fractional parts in separate elements, which
+  // read back as "0 .100". A bare integer, whitespace, then ".ddd" is one number;
+  // an integer that already has a separator ("0.650 .750") is two amounts.
+  let s = normalizeNumerals(raw).replace(/(?<![\d.,])(\d+)\s+(\.\d{1,3})(?!\d)/g, '$1$2');
 
   for (const pattern of FOREIGN_CURRENCY_PATTERNS) {
     if (pattern.test(s)) return fail('unsupported-currency', raw);

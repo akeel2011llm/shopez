@@ -11,7 +11,8 @@
     "typecheck:worker": "tsc -p worker/tsconfig.json --noEmit",
     "worker": "node --experimental-strip-types worker/src/main.ts",
     "worker:once": "node --experimental-strip-types worker/src/main.ts --once",
-    "probe": "node --experimental-strip-types worker/src/probe.ts"
+    "probe": "node --experimental-strip-types worker/src/probe.ts",
+    "live-check": "node --experimental-strip-types worker/src/live-check.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.1.0",

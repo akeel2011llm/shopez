@@ -180,8 +180,11 @@ export const en = {
   'catalogue.noMatchTitle': 'Nothing matches that',
   'catalogue.noMatchDesc': 'Try a different search, or clear the store filter.',
   'catalogue.emptyTitle': 'No prices yet',
-  'catalogue.emptyDesc':
-    'Prices appear here once a website is configured and a worker has actually run against it. Nothing is scraped until then.',
+  'catalogue.emptyDescAdmin':
+    'Prices appear here after you add a shopping website and its first scrape finishes. Nothing is collected until then.',
+  'catalogue.emptyDescMember':
+    'Prices appear here once an admin has added a shopping website and its first scrape has finished.',
+  'catalogue.addWebsite': 'Add a shopping website',
   'catalogue.fresh': 'fresh',
   'catalogue.lastKnownBadge': 'last known',
   'catalogue.unreadable': 'unreadable',
@@ -197,6 +200,44 @@ export const en = {
   'catalogue.addedTo': 'Added to {list}.',
   'catalogue.noListToAddTo': 'You have no list you can add to.',
   'catalogue.createOne': 'Create one',
+
+  // ---- price comparison across stores ----
+  'compare.listSeparator': ', ',
+  'compare.listAnd': '{rest} and {last}',
+  'compare.alsoAt': 'Also at {stores}',
+  'compare.notEnoughPrices': 'Not enough readable prices to compare yet',
+  'compare.samePrice.one': 'Same price at {count} store',
+  'compare.samePrice.other': 'Same price at {count} stores',
+  'compare.cheapestOf.one': 'Cheapest of {count} store',
+  'compare.cheapestOf.other': 'Cheapest of {count} stores',
+  'compare.lessThan': '{amount} less than {store}',
+  'compare.cheaperAt': 'Cheaper at {stores}',
+  'compare.lessWithLow': '{amount} less ({low})',
+  'compare.from': 'From {amount}',
+  'compare.includesLastKnown': 'Includes a last known price',
+  'compare.link.one': 'Compare {count} store',
+  'compare.link.other': 'Compare {count} stores',
+  'compare.back': 'Back to prices',
+  'compare.loading': 'Loading comparison',
+  'compare.goneTitle': 'This comparison is no longer available',
+  'compare.goneDesc':
+    'Fewer than two stores currently list this exact product and size, so there is nothing to compare.',
+  'compare.header': '{size} • {stores}',
+  'compare.storeCount.one': '{count} store',
+  'compare.storeCount.other': '{count} stores',
+  'compare.onlyOneReadable': 'Only one store has a readable price, so there is no gap to show yet.',
+  'compare.everyStoreCharges': 'Every store with a price charges {amount}.',
+  'compare.cheapestIs': '{stores} is cheapest',
+  'compare.cheapestAre': '{stores} are cheapest',
+  'compare.savingPercent': '({percent}% saving)',
+  'compare.pricesByStore': 'Prices by store',
+  'compare.viewAt': 'View at {store}',
+  'compare.cheapest': 'Cheapest',
+  'compare.extra': '+{amount}',
+  'compare.addOffer': 'Add the {store} offer to a list',
+  'compare.footnote': 'Matched by name and size. Prices are as last read from each store.',
+  'compare.footnoteWhen':
+    'Matched by name and size. Prices are as last read from each store, most recently {when}.',
 
   // ---- shopping lists ----
   'lists.title': 'My Shopping Lists',

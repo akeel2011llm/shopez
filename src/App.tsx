@@ -7,6 +7,7 @@ import { I18nProvider, useI18n } from '@/i18n/i18n-context';
 import { MainLayout } from '@/components/layout/main-layout';
 import { DashboardPage } from '@/pages/dashboard';
 import { CataloguePage } from '@/pages/catalogue';
+import { CatalogueComparePage } from '@/pages/catalogue-compare';
 import { ShoppingListsPage, ShoppingListDetailPage, CreateListPage } from '@/pages/shopping-lists';
 import { ShopperModePage } from '@/pages/shopper-mode';
 import { AdminPage } from '@/pages/admin';
@@ -130,6 +131,7 @@ function AppRoutes() {
       <Route element={<ProtectedRoute><MainLayout /></ProtectedRoute>}>
         <Route path="/" element={<DashboardPage />} />
         <Route path="/catalogue" element={<CataloguePage />} />
+        <Route path="/catalogue/compare/:key" element={<CatalogueComparePage />} />
         <Route path="/lists" element={<ShoppingListsPage />} />
         <Route path="/lists/new" element={<CreateListPage />} />
         <Route path="/lists/:id" element={<ShoppingListDetailPage />} />
