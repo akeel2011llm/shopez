@@ -1,61 +1,68 @@
-# Smart Shopping – Bahrain
+# ShopEz
 
-A professional Smart Shopping platform for Bahrain featuring a live product catalogue, collaborative shopping lists, and a dedicated mobile shopping experience.
+Smart shopping for Bahrain: a catalogue of real, scraped shop prices and collaborative shopping lists, installable as a PWA.
 
-## Overview
+`CLAUDE.md` holds the standing engineering rules and verified commands; this file is the overview. If the two disagree, `CLAUDE.md` and the code win.
 
-Smart Shopping Bahrain enables two primary user roles:
-- **Planner**: Browses the product catalogue, creates shopping lists, assigns them to shoppers
-- **Shopper**: Executes shopping lists in-store with a mobile-first interface
+## What it does
 
-## Key Features
+- **Catalogue** of observed prices from the shops an admin registers. Every price is shown with its freshness; a stale or failed row shows the last good price and says so.
+- **Shopping lists** with a planner and shoppers. Access follows ownership and accepted membership, enforced by the database, not the UI.
+- **Shopper mode** for in-store use on a phone.
+- **Shared with me**, **History** and **Notifications**, all read from the database.
+- **Accounts** need both a confirmed email and admin approval. Admins approve or reject sign-ups at `/admin/users`.
+- **Website scraping** is managed at `/admin/sources`: add, edit and delete sources and queue manual or scheduled refreshes. A refresh creates a job that stays QUEUED until the worker claims it.
 
-- 🛒 Live product catalogue from multiple Bahrain shopping websites
-- 🔍 Intelligent product search, filtering, and price comparison
-- 📋 Collaborative shopping lists with real-time updates
-- 📱 Dedicated mobile shopper mode for in-store use
-- 🔔 Real-time notifications and progress tracking
-- 📴 Offline shopping list access with sync
-- 🔐 Secure authentication and role-based access control
+All money is integer fils (1 BHD = 1000 fils), shown with three decimals.
 
-## Technology Stack
+## Stack
 
 | Layer | Technology |
 |-------|-----------|
-| Frontend | React, TypeScript, Tailwind CSS, shadcn/ui |
-| Backend | Supabase (PostgreSQL, Auth, Realtime, Storage) |
-| Scraping | Node.js, modular adapter architecture |
-| Hosting | Vercel (frontend), Render (workers) |
-| Currency | Bahraini Dinar (BHD) - 3 decimal places |
+| Frontend | Vite 6, React 18, TypeScript, React Router, Tailwind 4, Radix UI |
+| Backend | Supabase (Postgres with RLS, Auth) |
+| Worker | Node script in `worker/`, polls the job queue (service-role key, server only) |
+| Hosting | Vercel (frontend); the worker runs outside the browser |
 
-## Documentation
+## Getting started
 
-- [Architecture Blueprint](./docs/architecture-blueprint.md)
-- [Database Schema](./docs/database-schema.md)
-- [API Contracts](./docs/api-contracts.md)
-- [Component Inventory](./docs/component-inventory.md)
-- [Deployment Guide](./docs/deployment.md)
-- [Project Status](./PROJECT_STATUS.md)
+```bash
+npm ci
+cp .env.example .env   # set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY
+npm run dev             # http://localhost:3000
+```
 
-## Development Phases
+Use the publishable/anon key only. Every `VITE_` value is public; never put a service-role key in one. If either variable is missing the app shows a configuration screen instead of starting.
 
-1. **Phase 1** – Architecture and Planning ✅ (Current)
-2. **Phase 2** – Foundation and UI
-3. **Phase 3** – User Management and Shopping Lists
-4. **Phase 4** – Product Catalogue
-5. **Phase 5** – Scraping Engine
-6. **Phase 6** – Shopper Mode
-7. **Phase 7** – PWA
-8. **Phase 8** – Testing and Production
+### Commands
 
-## Getting Started
+| Command | Purpose |
+|---------|---------|
+| `npm run dev` | Vite dev server on port 3000 |
+| `npm run typecheck` | TypeScript for the app and the worker |
+| `npm run build` | Production build into `dist` |
+| `npm test` | Vitest (extraction tests launch a real Chromium) |
+| `npm run worker` / `worker:once` | Scrape worker (needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`) |
+| `npm run probe -- <https-url>` | Inspect one page through the worker's guard, no credentials |
 
-See [docs/deployment.md](./docs/deployment.md) for setup instructions.
+There are no lint or format scripts.
 
-## Environment
+## Supabase setup
 
-Copy `.env.example` to `.env` and configure your Supabase credentials.
+1. Create a project and apply `supabase/migrations/` in order.
+2. In Auth settings, require email confirmation and add your site URL and `/auth/callback` and `/reset-password` to the redirect allow-list.
+3. Make the first admin by setting `role = 'admin'` and `status = 'approved'` on that profile directly in the database; there is deliberately no way to do it from the app.
+
+Database authorization tests are SQL files in `supabase/tests/`; see `CLAUDE.md` for how to run them against a disposable Postgres.
+
+## PWA
+
+`public/manifest.json` and `public/sw.js` make the app installable. The service worker caches the app shell and static assets only. It never caches Supabase auth, REST or storage responses, and its caches are cleared on sign-out. There is no offline data or write queue yet.
+
+## Not built yet
+
+Arabic/RTL, realtime subscriptions, an offline queue, and monetization. See [PROJECT_STATUS.md](./PROJECT_STATUS.md).
 
 ## License
 
-Private – All rights reserved.
+Private. All rights reserved.

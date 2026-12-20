@@ -24,6 +24,15 @@ export async function listNotifications(limit = 50): Promise<Notification[]> {
   return (data ?? []) as unknown as Notification[];
 }
 
+export async function countUnread(): Promise<number> {
+  const { count, error } = await supabase
+    .from('notifications')
+    .select('id', { count: 'exact', head: true })
+    .eq('is_read', false);
+  if (error) throw new NotificationError(`Could not count notifications: ${error.message}`);
+  return count ?? 0;
+}
+
 export async function markRead(id: string): Promise<void> {
   const { data, error } = await supabase
     .from('notifications')

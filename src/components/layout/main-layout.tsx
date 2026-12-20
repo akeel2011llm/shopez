@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion, type Variants } from 'framer-motion';
-import { X, LayoutDashboard, ShoppingCart, ListChecks, Users, Clock, Bell, User, Shield, LogOut, ShoppingBag } from 'lucide-react';
+import { X, LayoutDashboard, ShoppingCart, ListChecks, Users, Clock, Bell, User, Shield, LogOut, ShoppingBag, UserCheck } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/auth-context';
+import { useUnreadNotifications } from '@/hooks/use-unread-notifications';
 import { AppSidebar } from './app-sidebar';
 import { MobileNavigation, AppHeader } from './mobile-navigation';
 import { Separator } from '@/components/ui/separator';
@@ -47,6 +48,7 @@ export function MainLayout() {
   const { t } = useI18n();
   const location = useLocation();
   const isAdmin = user?.role === 'admin';
+  const unreadNotifications = useUnreadNotifications();
 
   const depth = routeDepth(location.pathname);
   const previousDepth = useRef(depth);
@@ -64,7 +66,7 @@ export function MainLayout() {
       {/* Mobile Header */}
       <AppHeader
         onMenuClick={() => setMobileMenuOpen(true)}
-        unreadNotifications={2}
+        unreadNotifications={unreadNotifications}
       />
 
       {/* Mobile Sidebar Drawer */}
@@ -128,6 +130,21 @@ export function MainLayout() {
                     <Shield className="w-5 h-5" />
                     <span>{t('nav.admin')}</span>
                   </NavLink>
+                  <NavLink
+                    to="/admin/users"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex items-center gap-3 px-3 min-h-11 rounded-full text-sm font-medium transition-colors',
+                        isActive
+                          ? 'bg-foreground text-background'
+                          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                      )
+                    }
+                  >
+                    <UserCheck className="w-5 h-5" aria-hidden="true" />
+                    <span>{t('nav.accountApprovals')}</span>
+                  </NavLink>
                 </>
               )}
             </nav>
@@ -175,7 +192,7 @@ export function MainLayout() {
       {/* Mobile Bottom Navigation */}
       <MobileNavigation
         onMenuClick={() => setMobileMenuOpen(true)}
-        unreadNotifications={2}
+        unreadNotifications={unreadNotifications}
       />
     </div>
     </MotionConfig>

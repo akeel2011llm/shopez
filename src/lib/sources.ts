@@ -18,6 +18,7 @@
 //  * It cannot delete a source. admin_remove_source soft-deletes, so the
 //    prices and history gathered from it survive.
 
+import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
 import { supabase } from './supabase/client';
 import { formatFils } from './money';
 
@@ -188,6 +189,93 @@ export async function requestRefresh(sourceId: string): Promise<string> {
   });
   fail('Could not queue a refresh', error);
   return data as unknown as string;
+}
+
+export type WorkerStart =
+  | { started: true }
+  // `needsSetup` is true when the trigger itself is unavailable (function not
+  // deployed, secrets missing, GitHub refusing), as opposed to "nothing to do".
+  | { started: false; reason: string; needsSetup: boolean };
+
+/**
+ * Asks the trigger-worker function to start the scrape worker now.
+ *
+ * Never throws: the job is already queued and will still be picked up by the
+ * daily run, so a failure here is reported to the caller, not treated as a
+ * failed refresh.
+ */
+export async function startWorker(): Promise<WorkerStart> {
+  const viaApi = await startWorkerViaApi();
+  if (viaApi) return viaApi;
+  return startWorkerViaEdgeFunction();
+}
+
+/** The Vercel route. Returns null when it is not there (local dev, or not deployed). */
+async function startWorkerViaApi(): Promise<WorkerStart | null> {
+  try {
+    const { data: session } = await supabase.auth.getSession();
+    const token = session.session?.access_token;
+    if (!token) return { started: false, needsSetup: false, reason: 'You are signed out. Sign in again' };
+
+    const response = await fetch('/api/trigger-worker', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const isJson = response.headers.get('content-type')?.includes('application/json') ?? false;
+    if (!isJson) return null; // SPA fallback HTML or a platform 404: the route is not deployed
+
+    const body = (await response.json().catch(() => null)) as { dispatched?: boolean; reason?: string; error?: string } | null;
+    if (response.ok) {
+      if (body?.dispatched) return { started: true };
+      return { started: false, needsSetup: false, reason: body?.reason ?? 'The worker was not started' };
+    }
+    return { started: false, needsSetup: true, reason: body?.error ?? `The trigger failed (${response.status})` };
+  } catch {
+    return null;
+  }
+}
+
+async function startWorkerViaEdgeFunction(): Promise<WorkerStart> {
+  try {
+    const { data, error } = await supabase.functions.invoke('trigger-worker', { method: 'POST' });
+    if (error) {
+      if (error instanceof FunctionsFetchError) {
+        return {
+          started: false,
+          needsSetup: true,
+          reason: 'the trigger-worker Edge Function is not deployed or cannot be reached',
+        };
+      }
+      if (error instanceof FunctionsHttpError) {
+        const body = (await error.context.json().catch(() => null)) as { error?: string } | null;
+        return { started: false, needsSetup: true, reason: body?.error ?? error.message };
+      }
+      return { started: false, needsSetup: true, reason: error.message };
+    }
+    const result = data as { dispatched?: boolean; reason?: string } | null;
+    if (result?.dispatched) return { started: true };
+    return { started: false, needsSetup: false, reason: result?.reason ?? 'The worker was not started' };
+  } catch (e) {
+    return { started: false, needsSetup: true, reason: (e as Error).message };
+  }
+}
+
+/**
+ * Force scrape: queues a refresh for every enabled source, then starts the
+ * worker. Re-queuing is idempotent, so a source that already has a pending or
+ * running job keeps that job rather than getting a second one.
+ */
+export async function scrapeAllNow(sources: { id: string; is_enabled: boolean }[]): Promise<{
+  queued: number;
+  failed: number;
+  worker: WorkerStart;
+}> {
+  const enabled = sources.filter((s) => s.is_enabled);
+  const results = await Promise.allSettled(enabled.map((s) => requestRefresh(s.id)));
+  const queued = results.filter((r) => r.status === 'fulfilled').length;
+  const failed = results.length - queued;
+  const worker = queued > 0 ? await startWorker() : { started: false as const, needsSetup: false, reason: 'No job was queued' };
+  return { queued, failed, worker };
 }
 
 export async function cancelJob(jobId: string): Promise<void> {
