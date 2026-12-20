@@ -50,8 +50,8 @@ export function PageHero({
         className,
       )}
     >
-      <Sparkle className="absolute left-[46%] top-5 hidden text-foreground/40 sm:block" />
-      <Sparkle className="absolute right-6 bottom-6 text-foreground/40" delay={1.1} />
+      <Sparkle className="absolute start-[46%] top-5 hidden text-foreground/40 sm:block" />
+      <Sparkle className="absolute end-6 bottom-6 text-foreground/40" delay={1.1} />
 
       <div className="relative flex items-center gap-2 p-5 sm:p-7">
         <div className="min-w-0 flex-1">

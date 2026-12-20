@@ -30,7 +30,9 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
-import { cn, formatBHD, formatRelativeTime } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+import { useI18n } from '@/i18n/i18n-context';
+import type { MessageKey } from '@/i18n/messages/en';
 import { useAsync } from '@/lib/use-async';
 import { useAuth } from '@/contexts/auth-context';
 import {
@@ -43,15 +45,16 @@ import type { ShoppingList, ShoppingListItem, ItemStatus, MemberRole } from '@/t
 
 /** One line of explanation when something failed, with a way to try again. */
 function Failed({ error, onRetry }: { error: string; onRetry: () => void }) {
+  const { t } = useI18n();
   return (
     <Card>
       <CardContent className="p-4 flex items-start gap-3">
         <AlertTriangle className="w-5 h-5 text-warning shrink-0 mt-0.5" />
         <div className="flex-1">
-          <p className="text-sm font-medium">That did not load</p>
+          <p className="text-sm font-medium">{t('common.loadFailed')}</p>
           <p className="text-xs text-muted-foreground mt-0.5 break-words">{error}</p>
         </div>
-        <Button variant="outline" size="sm" onClick={onRetry}>Try again</Button>
+        <Button variant="outline" size="sm" onClick={onRetry}>{t('common.tryAgain')}</Button>
       </CardContent>
     </Card>
   );
@@ -64,6 +67,7 @@ function Loading({ label }: { label: string }) {
 }
 
 function ShoppingListCard({ list, sharedWithMe }: { list: ShoppingList; sharedWithMe: boolean }) {
+  const { t, formatBHD, formatRelativeTime } = useI18n();
   const count = list.item_count ?? 0;
   const purchased = list.purchased_count ?? 0;
   const progress = count ? Math.round((purchased / count) * 100) : 0;
@@ -86,8 +90,8 @@ function ShoppingListCard({ list, sharedWithMe }: { list: ShoppingList; sharedWi
                 <h3 className="font-semibold text-sm truncate group-hover:text-primary-600 transition-colors">
                   {list.name}
                 </h3>
-                <Badge variant={statusVariant[list.status]}>{list.status}</Badge>
-                {sharedWithMe && <Badge variant="secondary">shared with me</Badge>}
+                <Badge variant={statusVariant[list.status]}>{t(`status.${list.status}` as MessageKey)}</Badge>
+                {sharedWithMe && <Badge variant="secondary">{t('lists.sharedWithMe')}</Badge>}
               </div>
               {list.description && (
                 <p className="text-xs text-muted-foreground mt-0.5 truncate">{list.description}</p>
@@ -97,7 +101,7 @@ function ShoppingListCard({ list, sharedWithMe }: { list: ShoppingList; sharedWi
 
           <div className="mt-3 space-y-2">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>{purchased} of {count} items</span>
+              <span>{t('lists.progress', { purchased, count })}</span>
               <span>{progress}%</span>
             </div>
             <Progress value={progress} className="h-1.5" />
@@ -105,7 +109,7 @@ function ShoppingListCard({ list, sharedWithMe }: { list: ShoppingList; sharedWi
 
           <div className="flex items-center justify-between mt-3 pt-3 border-t border-border">
             <span className="text-sm font-semibold">
-              {(list.actual_total ?? 0) > 0 ? formatBHD(list.actual_total) : <span className="text-muted-foreground font-normal">Nothing bought yet</span>}
+              {(list.actual_total ?? 0) > 0 ? formatBHD(list.actual_total) : <span className="text-muted-foreground font-normal">{t('lists.nothingBought')}</span>}
             </span>
             <span className="text-xs text-muted-foreground">{formatRelativeTime(list.updated_at)}</span>
           </div>
@@ -122,6 +126,7 @@ function ShoppingListCard({ list, sharedWithMe }: { list: ShoppingList; sharedWi
  * show. The card says so rather than inventing one.
  */
 function PendingInvitations({ onChanged }: { onChanged: () => void }) {
+  const { t, formatRelativeTime } = useI18n();
   const invites = useAsync(() => listInvitations(), []);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -147,7 +152,7 @@ function PendingInvitations({ onChanged }: { onChanged: () => void }) {
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-semibold flex items-center gap-2">
           <Mail className="w-4 h-4" />
-          Invitations ({(invites.data ?? []).length})
+          {t('lists.invitations', { count: (invites.data ?? []).length })}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
@@ -155,16 +160,16 @@ function PendingInvitations({ onChanged }: { onChanged: () => void }) {
         {(invites.data ?? []).map(invite => (
           <div key={invite.id} className="flex items-center gap-3 p-3 rounded-lg bg-background border border-border">
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium">A list you were invited to</p>
+              <p className="text-sm font-medium">{t('shared.invitedList')}</p>
               <p className="text-xs text-muted-foreground">
-                As {invite.role} • {formatRelativeTime(invite.created_at)}. The list stays hidden until you accept.
+                {t('lists.inviteMeta', { role: t(`role.${invite.role}` as MessageKey), when: formatRelativeTime(invite.created_at) })}
               </p>
             </div>
             <Button size="sm" disabled={busy === invite.list_id} onClick={() => respond(invite.list_id, true)}>
-              Accept
+              {t('common.accept')}
             </Button>
             <Button variant="outline" size="sm" disabled={busy === invite.list_id} onClick={() => respond(invite.list_id, false)}>
-              Decline
+              {t('common.decline')}
             </Button>
           </div>
         ))}
@@ -175,6 +180,7 @@ function PendingInvitations({ onChanged }: { onChanged: () => void }) {
 
 export function ShoppingListsPage() {
   const { user } = useAuth();
+  const { t, tp } = useI18n();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const lists = useAsync(() => listVisibleListsWithTotals(), []);
@@ -190,17 +196,17 @@ export function ShoppingListsPage() {
     <div className="space-y-4 animate-fade-in">
       <PageHero
         art="lists"
-        title="My Shopping Lists"
+        title={t('lists.title')}
         description={
           <span aria-live="polite">
-            {lists.loading ? 'Loading…' : lists.error ? 'Could not load your lists' : `${all.length} ${all.length === 1 ? 'list' : 'lists'} you can see`}
+            {lists.loading ? t('common.loading') : lists.error ? t('lists.loadFailedShort') : tp('lists.count', all.length)}
           </span>
         }
         actions={
           <Button asChild className="h-11">
             <Link to="/lists/new">
-              <Plus className="w-4 h-4 mr-2" aria-hidden="true" />
-              Create List
+              <Plus className="w-4 h-4 me-2" aria-hidden="true" />
+              {t('lists.create')}
             </Link>
           </Button>
         }
@@ -211,30 +217,30 @@ export function ShoppingListsPage() {
       {/* Filters */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1 sm:min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
           <Input
             type="search"
-            aria-label="Search lists"
-            placeholder="Search lists..."
+            aria-label={t('lists.searchLabel')}
+            placeholder={t('lists.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-11 pl-9 text-base"
+            className="h-11 ps-9 text-base"
           />
         </div>
-        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 sm:pb-0" role="group" aria-label="Filter by status">
+        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 sm:pb-0" role="group" aria-label={t('lists.filterLabel')}>
           {['all', 'draft', 'active', 'shopping', 'completed'].map(status => (
             <button
               key={status}
               onClick={() => setStatusFilter(status)}
               aria-pressed={statusFilter === status}
               className={cn(
-                'min-h-11 shrink-0 px-4 rounded-full text-sm font-medium transition-colors capitalize',
+                'min-h-11 shrink-0 px-4 rounded-full text-sm font-medium transition-colors',
                 statusFilter === status
                   ? 'bg-primary-600 text-white'
                   : 'bg-muted text-muted-foreground hover:bg-muted/80'
               )}
             >
-              {status}
+              {status === 'all' ? t('common.all') : t(`status.${status}` as MessageKey)}
             </button>
           ))}
         </div>
@@ -243,7 +249,7 @@ export function ShoppingListsPage() {
       {lists.error ? (
         <Failed error={lists.error} onRetry={lists.reload} />
       ) : lists.loading ? (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4" role="status" aria-label="Loading your lists">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4" role="status" aria-label={t('lists.loadingLabel')}>
           {[0, 1, 2].map(i => (
             <Card key={i}>
               <CardContent className="p-4 space-y-4 animate-pulse">
@@ -265,18 +271,18 @@ export function ShoppingListsPage() {
           <CardContent className="py-8">
             <EmptyState
               illustration={all.length === 0 ? 'list' : 'search'}
-              title={all.length === 0 ? 'No shopping lists' : 'Nothing matches those filters'}
+              title={all.length === 0 ? t('lists.emptyTitle') : t('lists.noMatchTitle')}
               description={
                 all.length === 0
-                  ? 'Create your first shopping list to get started.'
-                  : 'Try a different search or status.'
+                  ? t('lists.emptyDesc')
+                  : t('lists.noMatchDesc')
               }
               action={
                 all.length === 0 ? (
                   <Button variant="brand" asChild>
                     <Link to="/lists/new">
-                      <Plus className="w-4 h-4 mr-2" />
-                      Create List
+                      <Plus className="w-4 h-4 me-2" aria-hidden="true" />
+                      {t('lists.create')}
                     </Link>
                   </Button>
                 ) : undefined
@@ -299,13 +305,13 @@ const statusIcon = (status: ItemStatus) => {
   }
 };
 
-const statusBadge = (status: ItemStatus) => {
+const statusBadge = (status: ItemStatus, label: string) => {
   switch (status) {
-    case 'purchased': return <Badge variant="purchased">Purchased</Badge>;
-    case 'unavailable': return <Badge variant="unavailable">Unavailable</Badge>;
-    case 'substituted': return <Badge variant="substituted">Substituted</Badge>;
-    case 'skipped': return <Badge variant="skipped">Skipped</Badge>;
-    default: return <Badge variant="pending">Pending</Badge>;
+    case 'purchased': return <Badge variant="purchased">{label}</Badge>;
+    case 'unavailable': return <Badge variant="unavailable">{label}</Badge>;
+    case 'substituted': return <Badge variant="substituted">{label}</Badge>;
+    case 'skipped': return <Badge variant="skipped">{label}</Badge>;
+    default: return <Badge variant="pending">{label}</Badge>;
   }
 };
 
@@ -317,6 +323,7 @@ const statusBadge = (status: ItemStatus) => {
 function MembersPanel({
   listId, role, onChanged,
 }: { listId: string; role: ListRole; onChanged: () => void }) {
+  const { t } = useI18n();
   const members = useAsync(() => listMembers(listId), [listId]);
   const ids = (members.data ?? []).map(m => m.user_id).join(',');
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -335,7 +342,7 @@ function MembersPanel({
     setSent(null);
     try {
       await inviteMember(listId, email.trim(), inviteRole);
-      setSent(`Invited ${email.trim()} as ${inviteRole}. They see the list once they accept.`);
+      setSent(t('members.sent', { email: email.trim(), role: t(`role.${inviteRole}` as MessageKey) }));
       setEmail('');
       members.reload();
       onChanged();
@@ -363,37 +370,37 @@ function MembersPanel({
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-sm font-semibold flex items-center gap-2">
             <Users className="w-4 h-4" />
-            Shared with
+            {t('members.sharedWith')}
           </h3>
-          <Badge variant="secondary">you are {role ?? 'not a member'}</Badge>
+          <Badge variant="secondary">{role ? t('members.youAre', { role: t(`role.${role}` as MessageKey) }) : t('members.notMember')}</Badge>
         </div>
 
         {members.error ? (
           <p className="text-xs text-accent">{members.error}</p>
         ) : members.loading ? (
-          <p className="text-xs text-muted-foreground">Loading…</p>
+          <p className="text-xs text-muted-foreground">{t('members.loading')}</p>
         ) : (members.data ?? []).length === 0 ? (
-          <p className="text-xs text-muted-foreground">Not shared with anyone yet.</p>
+          <p className="text-xs text-muted-foreground">{t('members.none')}</p>
         ) : (
           <div className="flex items-center gap-3 flex-wrap">
             {(members.data ?? []).map(member => {
               const who = profiles.data?.get(member.user_id);
-              const label = who?.display_name || who?.email || 'A member';
+              const label = who?.display_name || who?.email || t('members.aMember');
               return (
                 <div key={member.id} className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted">
                   <div className="w-6 h-6 rounded-full bg-primary-100 flex items-center justify-center text-xs font-medium text-primary-700">
                     {label[0]?.toUpperCase()}
                   </div>
                   <span className="text-xs font-medium">{label}</span>
-                  <Badge variant="secondary">{member.role}</Badge>
+                  <Badge variant="secondary">{t(`role.${member.role}` as MessageKey)}</Badge>
                   {member.status !== 'accepted' && (
-                    <Badge variant="pending">{member.status}</Badge>
+                    <Badge variant="pending">{t(`memberStatus.${member.status}` as MessageKey)}</Badge>
                   )}
                   {role === 'owner' && (
                     <button
                       onClick={() => remove(member.id)}
-                      className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:text-accent"
-                      aria-label={`Remove ${label}`}
+                      className="-me-2 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:text-accent"
+                      aria-label={t('members.remove', { name: label })}
                     >
                       <XCircle className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -408,27 +415,27 @@ function MembersPanel({
           <>
             <Separator className="my-4" />
             <div className="space-y-2">
-              <label className="text-xs font-medium block">Invite by email</label>
+              <label className="text-xs font-medium block">{t('members.inviteByEmail')}</label>
               <div className="flex gap-2 flex-wrap">
                 <Input
                   type="email"
-                  placeholder="person@example.com"
+                  placeholder={t('members.emailPlaceholder')}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="h-11 flex-1 min-w-[180px] text-base"
                 />
                 <select
                   value={inviteRole}
-                  aria-label="Role for the invited person"
+                  aria-label={t('members.roleLabel')}
                   onChange={(e) => setInviteRole(e.target.value as Exclude<MemberRole, 'owner'>)}
                   className="h-11 rounded-md border border-input bg-background px-3 text-base"
                 >
-                  <option value="shopper">Shopper — records what they bought</option>
-                  <option value="planner">Planner — can change the list</option>
+                  <option value="shopper">{t('members.roleShopper')}</option>
+                  <option value="planner">{t('members.rolePlanner')}</option>
                 </select>
                 <Button className="h-11" onClick={invite} disabled={busy || !email.trim()}>
-                  <Share2 className="w-4 h-4 mr-1.5" />
-                  {busy ? 'Inviting…' : 'Invite'}
+                  <Share2 className="w-4 h-4 me-1.5" aria-hidden="true" />
+                  {busy ? t('members.inviting') : t('members.invite')}
                 </Button>
               </div>
               {problem && <p className="text-xs text-accent">{problem}</p>}
@@ -445,6 +452,7 @@ function MembersPanel({
 /** Adds a free-text item. The catalogue is not wired up yet, so there is no
  *  product to pick: the name is the item. */
 function AddItemRow({ listId, onAdded }: { listId: string; onAdded: () => void }) {
+  const { t } = useI18n();
   const [name, setName] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [unit, setUnit] = useState('pcs');
@@ -471,14 +479,14 @@ function AddItemRow({ listId, onAdded }: { listId: string; onAdded: () => void }
   return (
     <Card>
       <CardContent className="p-4 space-y-2">
-        <label className="text-xs font-medium block">Add an item</label>
+        <label className="text-xs font-medium block">{t('addItem.label')}</label>
         <div className="flex gap-2 flex-wrap">
           <Input
-            placeholder="e.g., Basmati rice"
+            placeholder={t('addItem.placeholder')}
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="h-11 flex-1 min-w-[180px] text-base"
-            aria-label="Item name"
+            aria-label={t('addItem.name')}
           />
           <Input
             type="number"
@@ -487,17 +495,17 @@ function AddItemRow({ listId, onAdded }: { listId: string; onAdded: () => void }
             value={quantity}
             onChange={(e) => setQuantity(e.target.value)}
             className="h-11 w-24 text-base"
-            aria-label="Quantity"
+            aria-label={t('addItem.quantity')}
           />
           <Input
             value={unit}
             onChange={(e) => setUnit(e.target.value)}
             className="h-11 w-24 text-base"
-            aria-label="Unit"
+            aria-label={t('addItem.unit')}
           />
           <Button className="h-11" onClick={add} disabled={busy || !name.trim()}>
-            <Plus className="w-4 h-4 mr-1.5" />
-            {busy ? 'Adding…' : 'Add'}
+            <Plus className="w-4 h-4 me-1.5" aria-hidden="true" />
+            {busy ? t('addItem.adding') : t('common.add')}
           </Button>
         </div>
         {problem && <p className="text-xs text-accent">{problem}</p>}
@@ -508,6 +516,7 @@ function AddItemRow({ listId, onAdded }: { listId: string; onAdded: () => void }
 
 export function ShoppingListDetailPage() {
   const { id } = useParams();
+  const { t, formatBHD } = useI18n();
   const navigate = useNavigate();
   const listId = id ?? '';
 
@@ -516,13 +525,13 @@ export function ShoppingListDetailPage() {
   const items = useAsync(() => (listId ? listItems(listId) : Promise.resolve([])), [listId]);
   const [problem, setProblem] = useState<string | null>(null);
 
-  if (list.loading || role.loading) return <Loading label="Loading the list" />;
+  if (list.loading || role.loading) return <Loading label={t('lists.loadingList')} />;
 
   if (list.error) {
     return (
       <div className="space-y-4">
         <Failed error={list.error} onRetry={list.reload} />
-        <Button variant="outline" onClick={() => navigate('/lists')}>Back to Lists</Button>
+        <Button variant="outline" onClick={() => navigate('/lists')}>{t('lists.back')}</Button>
       </div>
     );
   }
@@ -533,12 +542,12 @@ export function ShoppingListDetailPage() {
   if (!list.data) {
     return (
       <div className="flex flex-col items-center justify-center py-16">
-        <h3 className="text-lg font-semibold">List not found</h3>
+        <h3 className="text-lg font-semibold">{t('lists.notFound')}</h3>
         <p className="text-sm text-muted-foreground mt-1">
-          It may have been deleted, or it may not be shared with you.
+          {t('lists.notFoundDesc')}
         </p>
         <Button variant="outline" className="mt-4" onClick={() => navigate('/lists')}>
-          Back to Lists
+          {t('lists.back')}
         </Button>
       </div>
     );
@@ -557,7 +566,7 @@ export function ShoppingListDetailPage() {
   const progress = count ? Math.round((purchased / count) * 100) : 0;
 
   const groupedItems = rows.reduce((acc, item) => {
-    const category = item.product?.category?.name || 'Items';
+    const category = item.product?.category?.name || t('lists.defaultCategory');
     if (!acc[category]) acc[category] = [];
     acc[category].push(item);
     return acc;
@@ -607,17 +616,17 @@ export function ShoppingListDetailPage() {
           <Button
             variant="ghost"
             size="sm"
-            className="-ml-2 mb-1 h-11 px-2 text-foreground/80"
-            aria-label="Back to Lists"
+            className="-ms-2 mb-1 h-11 px-2 text-foreground/80"
+            aria-label={t('lists.back')}
             onClick={() => navigate('/lists')}
           >
-            <ChevronLeft className="w-5 h-5" />
-            Lists
+            <ChevronLeft className="w-5 h-5 rtl:-scale-x-100" aria-hidden="true" />
+            {t('nav.listsShort')}
           </Button>
         }
         eyebrow={
           <Badge variant={theList.status === 'shopping' ? 'success' : theList.status === 'completed' ? 'default' : 'info'}>
-            {theList.status}
+            {t(`status.${theList.status}` as MessageKey)}
           </Badge>
         }
         title={theList.name}
@@ -627,20 +636,20 @@ export function ShoppingListDetailPage() {
             {(theList.status === 'active' || theList.status === 'draft' || theList.status === 'shopping') && (
               <Button size="sm" asChild>
                 <Link to={`/shopper/${theList.id}`}>
-                  <ShoppingCart className="w-4 h-4 mr-1.5" />
-                  Start Shopping
+                  <ShoppingCart className="w-4 h-4 me-1.5" aria-hidden="true" />
+                  {t('lists.startShopping')}
                 </Link>
               </Button>
             )}
             {myRole === 'owner' && theList.status !== 'completed' && (
               <Button variant="outline" size="sm" onClick={() => changeStatus('completed')}>
-                Mark completed
+                {t('lists.markCompleted')}
               </Button>
             )}
             {myRole === 'owner' && (
               <Button variant="outline" size="sm" onClick={destroy}>
-                <Trash2 className="w-4 h-4 mr-1.5" />
-                Delete
+                <Trash2 className="w-4 h-4 me-1.5" aria-hidden="true" />
+                {t('common.delete')}
               </Button>
             )}
           </>
@@ -659,24 +668,24 @@ export function ShoppingListDetailPage() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div className="text-center">
               <p className="text-2xl font-bold">{count}</p>
-              <p className="text-xs text-muted-foreground">Total Items</p>
+              <p className="text-xs text-muted-foreground">{t('lists.totalItems')}</p>
             </div>
             <div className="text-center">
               <p className="text-2xl font-bold text-success-700">{purchased}</p>
-              <p className="text-xs text-muted-foreground">Bought</p>
+              <p className="text-xs text-muted-foreground">{t('lists.bought')}</p>
             </div>
             <div className="text-center">
               <p className="text-2xl font-bold text-muted-foreground">{count - purchased}</p>
-              <p className="text-xs text-muted-foreground">Remaining</p>
+              <p className="text-xs text-muted-foreground">{t('lists.remaining')}</p>
             </div>
             <div className="text-center">
               <p className="text-2xl font-bold text-success-600">{formatBHD(spent)}</p>
-              <p className="text-xs text-muted-foreground">Spent so far</p>
+              <p className="text-xs text-muted-foreground">{t('lists.spentSoFar')}</p>
             </div>
           </div>
           <div className="mt-4">
             <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
-              <span>Progress</span>
+              <span>{t('lists.progressLabel')}</span>
               <span>{progress}%</span>
             </div>
             <Progress value={progress} className="h-2" />
@@ -692,14 +701,14 @@ export function ShoppingListDetailPage() {
       {items.error ? (
         <Failed error={items.error} onRetry={items.reload} />
       ) : items.loading && rows.length === 0 ? (
-        <Loading label="Loading the items" />
+        <Loading label={t('lists.loadingItems')} />
       ) : rows.length === 0 ? (
         <Card>
           <CardContent className="py-8">
             <EmptyState
               illustration="basket"
-              title="Nothing on this list yet"
-              description={canPlan ? 'Add the first item above.' : undefined}
+              title={t('lists.emptyItemsTitle')}
+              description={canPlan ? t('lists.addFirst') : undefined}
             />
           </CardContent>
         </Card>
@@ -739,27 +748,27 @@ export function ShoppingListDetailPage() {
                         {item.product?.name || item.custom_name}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        Qty: {item.quantity} {item.unit}
+                        {t('lists.qty', { quantity: item.quantity, unit: item.unit })}
                         {item.notes && ` • ${item.notes}`}
-                        {item.replacement_text && ` • replaced with ${item.replacement_text}`}
+                        {item.replacement_text && ` • ${t('lists.replacedWith', { text: item.replacement_text })}`}
                       </p>
                     </div>
-                    <div className="text-right shrink-0 flex items-center gap-2">
+                    <div className="text-end shrink-0 flex items-center gap-2">
                       <div>
                         {item.actual_price !== null ? (
                           <p className="text-sm font-semibold text-success-600">{formatBHD(item.actual_price)}</p>
                         ) : item.max_price !== null ? (
-                          <p className="text-xs text-muted-foreground">up to {formatBHD(item.max_price)}</p>
+                          <p className="text-xs text-muted-foreground">{t('lists.upTo', { price: formatBHD(item.max_price) })}</p>
                         ) : null}
-                        {statusBadge(item.status)}
+                        {statusBadge(item.status, t(`itemStatus.${item.status}` as MessageKey))}
                       </div>
                       {canPlan && (
                         <button
                           onClick={() => drop(item.id)}
                           className="text-muted-foreground hover:text-accent"
-                          aria-label={`Remove ${item.product?.name || item.custom_name || 'item'}`}
+                          aria-label={t('lists.removeItem', { name: item.product?.name || item.custom_name || t('lists.itemFallback') })}
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Trash2 className="w-4 h-4" aria-hidden="true" />
                         </button>
                       )}
                     </div>
@@ -776,6 +785,7 @@ export function ShoppingListDetailPage() {
 
 export function CreateListPage() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
@@ -802,32 +812,32 @@ export function CreateListPage() {
           <Button
             variant="ghost"
             size="sm"
-            className="-ml-2 mb-1 h-11 px-2 text-foreground/80"
-            aria-label="Back to Lists"
+            className="-ms-2 mb-1 h-11 px-2 text-foreground/80"
+            aria-label={t('lists.back')}
             onClick={() => navigate('/lists')}
           >
-            <ChevronLeft className="w-5 h-5" />
-            Lists
+            <ChevronLeft className="w-5 h-5 rtl:-scale-x-100" aria-hidden="true" />
+            {t('nav.listsShort')}
           </Button>
         }
-        title="Create Shopping List"
-        description="Name it, then add what you need."
+        title={t('lists.createTitle')}
+        description={t('lists.createDesc')}
       />
 
       <Card>
         <CardContent className="p-6 space-y-4">
           <div>
-            <label className="text-sm font-medium mb-1.5 block">List Name *</label>
+            <label className="text-sm font-medium mb-1.5 block">{t('lists.nameLabel')}</label>
             <Input
-              placeholder="e.g., Weekly Groceries"
+              placeholder={t('lists.namePlaceholder')}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
           </div>
           <div>
-            <label className="text-sm font-medium mb-1.5 block">Description</label>
+            <label className="text-sm font-medium mb-1.5 block">{t('lists.descLabel')}</label>
             <textarea
-              placeholder="Optional notes about this list..."
+              placeholder={t('lists.descPlaceholder')}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm min-h-[80px] resize-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -836,10 +846,10 @@ export function CreateListPage() {
           {problem && <p className="text-sm text-accent">{problem}</p>}
           <Separator />
           <div className="flex gap-2 justify-end">
-            <Button variant="outline" onClick={() => navigate('/lists')} disabled={busy}>Cancel</Button>
+            <Button variant="outline" onClick={() => navigate('/lists')} disabled={busy}>{t('common.cancel')}</Button>
             <Button onClick={handleCreate} disabled={busy || !name.trim()}>
-              <Plus className="w-4 h-4 mr-2" />
-              {busy ? 'Creating…' : 'Create List'}
+              <Plus className="w-4 h-4 me-2" aria-hidden="true" />
+              {busy ? t('lists.creating') : t('lists.create')}
             </Button>
           </div>
         </CardContent>

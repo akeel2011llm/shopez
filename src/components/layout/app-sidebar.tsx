@@ -10,20 +10,22 @@ import { useAuth } from '@/contexts/auth-context';
 import { useUnreadNotifications } from '@/hooks/use-unread-notifications';
 import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { useI18n } from '@/i18n/i18n-context';
+import type { MessageKey } from '@/i18n/messages/en';
 
-const navItems = [
-  { to: '/', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/catalogue', icon: ShoppingCart, label: 'Product Catalogue' },
-  { to: '/lists', icon: ListChecks, label: 'My Lists' },
-  { to: '/shared', icon: Users, label: 'Shared With Me' },
-  { to: '/history', icon: Clock, label: 'History' },
-  { to: '/notifications', icon: Bell, label: 'Notifications' },
-  { to: '/profile', icon: User, label: 'Profile' },
+const navItems: { to: string; icon: typeof LayoutDashboard; label: MessageKey }[] = [
+  { to: '/', icon: LayoutDashboard, label: 'nav.dashboard' },
+  { to: '/catalogue', icon: ShoppingCart, label: 'nav.catalogue' },
+  { to: '/lists', icon: ListChecks, label: 'nav.lists' },
+  { to: '/shared', icon: Users, label: 'nav.shared' },
+  { to: '/history', icon: Clock, label: 'nav.history' },
+  { to: '/notifications', icon: Bell, label: 'nav.notifications' },
+  { to: '/profile', icon: User, label: 'nav.profile' },
 ];
 
-const adminItems = [
-  { to: '/admin', icon: Shield, label: 'Administration', end: true },
-  { to: '/admin/users', icon: UserCheck, label: 'Account approvals', end: false },
+const adminItems: { to: string; icon: typeof Shield; label: MessageKey; end: boolean }[] = [
+  { to: '/admin', icon: Shield, label: 'nav.admin', end: true },
+  { to: '/admin/users', icon: UserCheck, label: 'nav.accountApprovals', end: false },
 ];
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -44,11 +46,12 @@ function ActivePill() {
 
 export function AppSidebar() {
   const { user, logout } = useAuth();
+  const { t } = useI18n();
   const isAdmin = user?.role === 'admin';
   const unreadNotifications = useUnreadNotifications();
 
   return (
-    <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-3 lg:left-3 rounded-3xl bg-background shadow-card">
+    <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-3 lg:start-3 rounded-3xl bg-background shadow-card">
       <div className="flex items-center gap-3 px-5 h-20">
         <motion.div
           whileHover={{ rotate: [0, -12, 10, 0], scale: 1.08 }}
@@ -58,23 +61,23 @@ export function AppSidebar() {
           <ShoppingBag className="w-5 h-5" aria-hidden="true" />
         </motion.div>
         <div className="leading-tight">
-          <p className="font-display text-base font-semibold tracking-tight text-foreground">Smart Shopping</p>
-          <p className="text-xs text-muted-foreground">Bahrain</p>
+          <p className="font-display text-base font-semibold tracking-tight text-foreground">{t('brand.name')}</p>
+          <p className="text-xs text-muted-foreground">{t('brand.region')}</p>
         </div>
       </div>
 
-      <nav aria-label="Main" className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+      <nav aria-label={t('nav.main')} className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
         {navItems.map((item) => (
           <NavLink key={item.to} to={item.to} end={item.to === '/'} className={linkClass}>
             {({ isActive }) => (
               <>
                 {isActive && <ActivePill />}
                 <item.icon className="w-5 h-5 shrink-0 transition-transform group-hover:-rotate-6 group-hover:scale-110" aria-hidden="true" />
-                <span>{item.label}</span>
+                <span>{t(item.label)}</span>
                 {item.to === '/notifications' && unreadNotifications > 0 && (
                   <span
-                    className="ml-auto flex items-center justify-center min-w-5 h-5 px-1 rounded-full bg-primary-600 text-white text-xs font-bold"
-                    aria-label={`${unreadNotifications} unread`}
+                    className="ms-auto flex items-center justify-center min-w-5 h-5 px-1 rounded-full bg-primary-600 text-white text-xs font-bold"
+                    aria-label={t('nav.unreadCount', { count: unreadNotifications })}
                   >
                     {unreadNotifications > 99 ? '99+' : unreadNotifications}
                   </span>
@@ -87,14 +90,14 @@ export function AppSidebar() {
         {isAdmin && (
           <>
             <Separator className="my-3" />
-            <p className="px-3 py-1 text-xs font-medium text-muted-foreground">Admin</p>
+            <p className="px-3 py-1 text-xs font-medium text-muted-foreground">{t('nav.adminSection')}</p>
             {adminItems.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.end} className={linkClass}>
                 {({ isActive }) => (
                   <>
                     {isActive && <ActivePill />}
                     <item.icon className="w-5 h-5 shrink-0" aria-hidden="true" />
-                    <span>{item.label}</span>
+                    <span>{t(item.label)}</span>
                   </>
                 )}
               </NavLink>
@@ -115,7 +118,7 @@ export function AppSidebar() {
           <button
             onClick={logout}
             className="flex items-center justify-center w-11 h-11 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            aria-label="Log out"
+            aria-label={t('nav.logout')}
           >
             <LogOut className="w-4 h-4" aria-hidden="true" />
           </button>

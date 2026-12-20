@@ -227,7 +227,7 @@ export function AdminSourcesPage() {
         actions={
           <>
             <Button className="h-11" onClick={() => setAdding((v) => !v)} aria-expanded={adding}>
-              <Plus className="w-4 h-4 mr-2" aria-hidden="true" />
+              <Plus className="w-4 h-4 me-2" aria-hidden="true" />
               Add website
             </Button>
             <Button
@@ -257,7 +257,7 @@ export function AdminSourcesPage() {
               onClick={() => void load()}
               disabled={busy !== null}
             >
-              <RefreshCw className="w-4 h-4 mr-2" aria-hidden="true" />
+              <RefreshCw className="w-4 h-4 me-2" aria-hidden="true" />
               Reload
             </Button>
           </>
@@ -424,7 +424,7 @@ export function AdminSourcesPage() {
                           })
                         }
                       >
-                        <RefreshCw className="w-4 h-4 mr-2" />
+                        <RefreshCw className="w-4 h-4 me-2" />
                         Refresh now
                       </Button>
                       <Button
@@ -443,12 +443,12 @@ export function AdminSourcesPage() {
                       >
                         {source.is_enabled ? (
                           <>
-                            <Pause className="w-4 h-4 mr-2" />
+                            <Pause className="w-4 h-4 me-2" />
                             Disable
                           </>
                         ) : (
                           <>
-                            <Play className="w-4 h-4 mr-2" />
+                            <Play className="w-4 h-4 me-2" />
                             Enable
                           </>
                         )}
@@ -517,7 +517,7 @@ export function AdminSourcesPage() {
                           })
                         }
                       >
-                        <X className="w-4 h-4 mr-1" />
+                        <X className="w-4 h-4 me-1" />
                         Cancel
                       </Button>
                     </div>

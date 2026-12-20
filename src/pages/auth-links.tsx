@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/contexts/auth-context';
 import { supabase } from '@/lib/supabase/client';
+import { useI18n } from '@/i18n/i18n-context';
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -34,21 +35,22 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 function LinkProblem({ message }: { message: string }) {
+  const { t } = useI18n();
   return (
     <Card>
       <CardHeader className="text-center pb-2">
         <div className="w-12 h-12 rounded-full bg-accent/10 flex items-center justify-center mx-auto mb-2">
           <MailWarning className="w-6 h-6 text-accent" aria-hidden="true" />
         </div>
-        <CardTitle className="text-xl">This link no longer works</CardTitle>
+        <CardTitle className="text-xl">{t('auth.linkDead')}</CardTitle>
         <CardDescription role="alert">{message}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
         <Button className="w-full min-h-11" asChild>
-          <Link to="/forgot-password">Send a new reset link</Link>
+          <Link to="/forgot-password">{t('auth.sendNewLink')}</Link>
         </Button>
         <Button variant="outline" className="w-full min-h-11" asChild>
-          <Link to="/login">Back to Sign In</Link>
+          <Link to="/login">{t('auth.backToSignIn')}</Link>
         </Button>
       </CardContent>
     </Card>
@@ -63,6 +65,7 @@ function LinkProblem({ message }: { message: string }) {
  */
 export function ResetPasswordPage() {
   const { updatePassword, logout } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [linkError] = React.useState(readLinkError);
   const [ready, setReady] = React.useState(false);
@@ -94,11 +97,11 @@ export function ResetPasswordPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password.length < MIN_PASSWORD_LENGTH) {
-      setError(`Use at least ${MIN_PASSWORD_LENGTH} characters.`);
+      setError(t('auth.useAtLeast', { min: MIN_PASSWORD_LENGTH }));
       return;
     }
     if (password !== confirm) {
-      setError('The two passwords do not match.');
+      setError(t('auth.twoMismatch'));
       return;
     }
     setSaving(true);
@@ -109,7 +112,7 @@ export function ResetPasswordPage() {
       // End the recovery session so the user signs in with the new password.
       await logout();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not update the password. Try again.');
+      setError(err instanceof Error ? err.message : t('auth.updateFailed'));
     } finally {
       setSaving(false);
     }
@@ -119,12 +122,12 @@ export function ResetPasswordPage() {
     return <Shell><LinkProblem message={linkError} /></Shell>;
   }
   if (!ready && timedOut) {
-    return <Shell><LinkProblem message="The link is invalid or has expired. Reset links work once." /></Shell>;
+    return <Shell><LinkProblem message={t('auth.linkExpired')} /></Shell>;
   }
   if (!ready) {
     return (
       <Shell>
-        <p className="text-center text-sm text-muted-foreground" role="status">Checking your reset link…</p>
+        <p className="text-center text-sm text-muted-foreground" role="status">{t('auth.checkingLink')}</p>
       </Shell>
     );
   }
@@ -136,12 +139,12 @@ export function ResetPasswordPage() {
             <div className="w-12 h-12 rounded-full bg-success-100 flex items-center justify-center mx-auto mb-2">
               <CheckCircle2 className="w-6 h-6 text-success-700" aria-hidden="true" />
             </div>
-            <CardTitle className="text-xl">Password updated</CardTitle>
-            <CardDescription>Sign in with your new password.</CardDescription>
+            <CardTitle className="text-xl">{t('auth.passwordUpdated')}</CardTitle>
+            <CardDescription>{t('auth.signInWithNew')}</CardDescription>
           </CardHeader>
           <CardContent>
             <Button className="w-full min-h-11" onClick={() => navigate('/login', { replace: true })}>
-              Go to Sign In
+              {t('auth.goSignIn')}
             </Button>
           </CardContent>
         </Card>
@@ -153,8 +156,8 @@ export function ResetPasswordPage() {
     <Shell>
       <Card>
         <CardHeader className="text-center pb-2">
-          <CardTitle className="text-xl">Choose a new password</CardTitle>
-          <CardDescription>At least {MIN_PASSWORD_LENGTH} characters.</CardDescription>
+          <CardTitle className="text-xl">{t('auth.chooseNew')}</CardTitle>
+          <CardDescription>{t('auth.minChars', { min: MIN_PASSWORD_LENGTH })}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
@@ -164,35 +167,37 @@ export function ResetPasswordPage() {
               </div>
             )}
             <div>
-              <label htmlFor="new-password" className="text-sm font-medium mb-1.5 block">New password</label>
+              <label htmlFor="new-password" className="text-sm font-medium mb-1.5 block">{t('auth.newPassword')}</label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
+                <Lock className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
                 <Input
                   id="new-password"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="pl-9"
+                  className="ps-9 text-start"
+                  dir="ltr"
                   autoComplete="new-password"
                 />
               </div>
             </div>
             <div>
-              <label htmlFor="confirm-password" className="text-sm font-medium mb-1.5 block">Confirm password</label>
+              <label htmlFor="confirm-password" className="text-sm font-medium mb-1.5 block">{t('auth.confirmNew')}</label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
+                <Lock className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
                 <Input
                   id="confirm-password"
                   type="password"
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
-                  className="pl-9"
+                  className="ps-9 text-start"
+                  dir="ltr"
                   autoComplete="new-password"
                 />
               </div>
             </div>
             <Button type="submit" className="w-full min-h-11" disabled={saving}>
-              {saving ? 'Saving…' : 'Update password'}
+              {saving ? t('auth.saving') : t('auth.updatePassword')}
             </Button>
           </form>
         </CardContent>
@@ -208,6 +213,7 @@ export function ResetPasswordPage() {
  */
 export function AuthCallbackPage() {
   const { access, isLoading } = useAuth();
+  const { t } = useI18n();
   const [linkError] = React.useState(readLinkError);
 
   if (linkError) {
@@ -218,12 +224,12 @@ export function AuthCallbackPage() {
             <div className="w-12 h-12 rounded-full bg-accent/10 flex items-center justify-center mx-auto mb-2">
               <MailWarning className="w-6 h-6 text-accent" aria-hidden="true" />
             </div>
-            <CardTitle className="text-xl">Could not confirm your email</CardTitle>
+            <CardTitle className="text-xl">{t('auth.confirmFailed')}</CardTitle>
             <CardDescription role="alert">{linkError}</CardDescription>
           </CardHeader>
           <CardContent>
             <Button className="w-full min-h-11" asChild>
-              <Link to="/login">Sign in to request a new link</Link>
+              <Link to="/login">{t('auth.signInForNewLink')}</Link>
             </Button>
           </CardContent>
         </Card>
@@ -233,7 +239,7 @@ export function AuthCallbackPage() {
   if (isLoading) {
     return (
       <Shell>
-        <p className="text-center text-sm text-muted-foreground" role="status">Confirming your email…</p>
+        <p className="text-center text-sm text-muted-foreground" role="status">{t('auth.confirming')}</p>
       </Shell>
     );
   }
@@ -247,18 +253,18 @@ export function AuthCallbackPage() {
           <div className="w-12 h-12 rounded-full bg-success-100 flex items-center justify-center mx-auto mb-2">
             <CheckCircle2 className="w-6 h-6 text-success-700" aria-hidden="true" />
           </div>
-          <CardTitle className="text-xl">Email confirmed</CardTitle>
+          <CardTitle className="text-xl">{t('auth.emailConfirmed')}</CardTitle>
           <CardDescription>
             {signedIn
-              ? 'You are all set.'
+              ? t('auth.allSet')
               : waiting
-                ? 'An administrator needs to approve your account before you can use ShopEz.'
-                : 'Sign in to continue. An administrator needs to approve new accounts.'}
+                ? t('auth.waitApproval')
+                : t('auth.signInContinue')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Button className="w-full min-h-11" asChild>
-            <Link to={signedIn ? '/' : '/login'}>{signedIn ? 'Open ShopEz' : 'Go to Sign In'}</Link>
+            <Link to={signedIn ? '/' : '/login'}>{signedIn ? t('auth.openApp') : t('auth.goSignIn')}</Link>
           </Button>
         </CardContent>
       </Card>

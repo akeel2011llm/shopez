@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ShoppingBag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
+import { I18nProvider, useI18n } from '@/i18n/i18n-context';
 import { MainLayout } from '@/components/layout/main-layout';
 import { DashboardPage } from '@/pages/dashboard';
 import { CataloguePage } from '@/pages/catalogue';
@@ -19,6 +20,7 @@ import { AdminUsersPage } from '@/pages/admin-users';
 
 function AccessStatusScreen({ message, onRetry }: { message: string; onRetry?: () => void }) {
   const { logout } = useAuth();
+  const { t } = useI18n();
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
       <div className="max-w-sm text-center space-y-4">
@@ -26,13 +28,14 @@ function AccessStatusScreen({ message, onRetry }: { message: string; onRetry?: (
         <div className="flex flex-col gap-2">
           {onRetry && (
             <Button className="min-h-11" onClick={onRetry}>
-              Try again
+              {t('common.tryAgain')}
             </Button>
           )}
           <Button variant="ghost" className="min-h-11" onClick={() => void logout()}>
-            Sign out
+            {t('profile.signOut')}
           </Button>
         </div>
+
       </div>
     </div>
   );
@@ -48,6 +51,7 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { access, isLoading, retryAccess } = useAuth();
+  const { t } = useI18n();
 
   if (isLoading) {
     return (
@@ -56,7 +60,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
           <div className="w-11 h-11 rounded-xl bg-primary-600 flex items-center justify-center text-white animate-pulse">
             <ShoppingBag className="w-5 h-5" aria-hidden="true" />
           </div>
-          <p className="text-sm text-muted-foreground" role="status">Loading…</p>
+          <p className="text-sm text-muted-foreground" role="status">{t('common.loading')}</p>
         </div>
       </div>
     );
@@ -68,22 +72,22 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   if (access === 'error') {
     return (
       <AccessStatusScreen
-        message="We could not check your account just now. This is usually a connection problem, not a problem with your account."
+        message={t('access.error')}
         onRetry={() => void retryAccess()}
       />
     );
   }
   if (access === 'unconfirmed') {
-    return <AccessStatusScreen message="Confirm your email address using the link we sent, then sign in again." />;
+    return <AccessStatusScreen message={t('access.unconfirmed')} />;
   }
   if (access === 'pending') {
-    return <AccessStatusScreen message="Your account is waiting for administrator approval." />;
+    return <AccessStatusScreen message={t('access.pending')} />;
   }
   if (access === 'rejected') {
-    return <AccessStatusScreen message="Your account request was not approved. Contact the administrator." />;
+    return <AccessStatusScreen message={t('access.rejected')} />;
   }
   if (access === 'inactive') {
-    return <AccessStatusScreen message="This account is deactivated. Contact the administrator." />;
+    return <AccessStatusScreen message={t('access.inactive')} />;
   }
 
   return <>{children}</>;
@@ -91,12 +95,13 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
 function PublicRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
+  const { t } = useI18n();
   
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="w-11 h-11 rounded-xl bg-primary-600 flex items-center justify-center text-white animate-pulse">
-          <ShoppingBag className="w-5 h-5" aria-label="Loading" />
+          <ShoppingBag className="w-5 h-5" aria-label={t('common.loading')} />
         </div>
       </div>
     );
@@ -155,10 +160,12 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <AppRoutes />
-      </AuthProvider>
-    </BrowserRouter>
+    <I18nProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </BrowserRouter>
+    </I18nProvider>
   );
 }

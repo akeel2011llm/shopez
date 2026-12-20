@@ -98,13 +98,13 @@ export function AdminPage() {
           <>
             <Button asChild className="h-11">
               <Link to="/admin/sources">
-                <Plus className="w-4 h-4 mr-2" aria-hidden="true" />
+                <Plus className="w-4 h-4 me-2" aria-hidden="true" />
                 Add a website
               </Link>
             </Button>
             <Button variant="outline" asChild className="h-11 bg-background/70">
               <Link to="/admin/sources">
-                <RefreshCw className="w-4 h-4 mr-2" aria-hidden="true" />
+                <RefreshCw className="w-4 h-4 me-2" aria-hidden="true" />
                 Manage refreshes
               </Link>
             </Button>
@@ -122,7 +122,7 @@ export function AdminPage() {
       )}
 
       <Card>
-        <dl className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border [&>div:nth-child(2n)]:border-l [&>div:nth-child(2n)]:border-border lg:[&>div:nth-child(2n)]:border-l-0">
+        <dl className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border [&>div:nth-child(2n)]:border-s [&>div:nth-child(2n)]:border-border lg:[&>div:nth-child(2n)]:border-s-0">
           {stats.map(({ label, value, icon: Icon }) => (
             <div key={label} className="p-4 sm:p-5">
               <dt className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -142,7 +142,7 @@ export function AdminPage() {
           <CardTitle className="text-base">Shopping websites</CardTitle>
           <Button variant="ghost" size="sm" asChild className="min-h-11">
             <Link to="/admin/sources">
-              Manage <ArrowRight className="w-4 h-4 ml-1" aria-hidden="true" />
+              Manage <ArrowRight className="w-4 h-4 ms-1" aria-hidden="true" />
             </Link>
           </Button>
         </CardHeader>

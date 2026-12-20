@@ -16,7 +16,8 @@ import { PageHero } from '@/components/ui/page-hero';
 import { ListSkeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { formatBHD, formatRelativeTime } from '@/lib/utils';
+import { useI18n } from '@/i18n/i18n-context';
+import type { MessageKey } from '@/i18n/messages/en';
 import { useAsync } from '@/lib/use-async';
 import { useAuth } from '@/contexts/auth-context';
 import {
@@ -24,15 +25,16 @@ import {
 } from '@/lib/lists';
 
 function Failed({ error, onRetry }: { error: string; onRetry: () => void }) {
+  const { t } = useI18n();
   return (
     <Card>
       <CardContent className="p-4 flex items-start gap-3">
         <AlertTriangle className="w-5 h-5 text-warning shrink-0 mt-0.5" />
         <div className="flex-1">
-          <p className="text-sm font-medium">That did not load</p>
+          <p className="text-sm font-medium">{t('common.loadFailed')}</p>
           <p className="text-xs text-muted-foreground mt-0.5 break-words">{error}</p>
         </div>
-        <Button variant="outline" className="h-11" onClick={onRetry}>Try again</Button>
+        <Button variant="outline" className="h-11" onClick={onRetry}>{t('common.tryAgain')}</Button>
       </CardContent>
     </Card>
   );
@@ -40,6 +42,7 @@ function Failed({ error, onRetry }: { error: string; onRetry: () => void }) {
 
 export function SharedWithMePage() {
   const { user } = useAuth();
+  const { t, formatRelativeTime } = useI18n();
   const lists = useAsync(() => listVisibleListsWithTotals(), []);
   const invites = useAsync(() => listInvitations(), []);
   const roles = useAsync(() => myAcceptedRoles(), []);
@@ -67,8 +70,8 @@ export function SharedWithMePage() {
     <div className="space-y-6 animate-fade-in">
       <PageHero
         art="shared"
-        title="Shared with me"
-        description="Shopping lists other people shared with you"
+        title={t('shared.title')}
+        description={t('shared.description')}
       />
 
       {problem && <p role="alert" className="text-sm text-accent">{problem}</p>}
@@ -77,7 +80,7 @@ export function SharedWithMePage() {
 
       {pending.length > 0 && (
         <div>
-          <h2 className="font-display text-lg font-semibold mb-3">Pending invitations</h2>
+          <h2 className="font-display text-lg font-semibold mb-3">{t('shared.pendingTitle')}</h2>
           <div className="space-y-3">
             {pending.map(invite => (
               <Card key={invite.id} className="border-warning/30 bg-warning/5">
@@ -87,19 +90,19 @@ export function SharedWithMePage() {
                       <UserPlus className="w-5 h-5 text-warning" aria-hidden="true" />
                     </div>
                     <div className="flex-1">
-                      <h3 className="font-semibold">A list you were invited to</h3>
+                      <h3 className="font-semibold">{t('shared.invitedList')}</h3>
                       <p className="text-sm text-muted-foreground">
-                        As {invite.role} • invited {formatRelativeTime(invite.created_at)}
+                        {t('shared.invitedMeta', { role: t(`role.${invite.role}` as MessageKey), when: formatRelativeTime(invite.created_at) })}
                       </p>
                       <p className="text-xs text-muted-foreground mt-1">
-                        You will see the list, its items and who else is on it once you accept.
+                        {t('lists.inviteMeta', { role: t(`role.${invite.role}` as MessageKey), when: formatRelativeTime(invite.created_at) })}
                       </p>
                       <div className="flex gap-2 mt-3">
                         <Button className="h-11" disabled={busy === invite.list_id} onClick={() => respond(invite.list_id, true)}>
-                          Accept
+                          {t('common.accept')}
                         </Button>
                         <Button className="h-11" variant="outline" disabled={busy === invite.list_id} onClick={() => respond(invite.list_id, false)}>
-                          Decline
+                          {t('common.decline')}
                         </Button>
                       </div>
                     </div>
@@ -112,11 +115,11 @@ export function SharedWithMePage() {
       )}
 
       <div>
-        <h2 className="font-display text-lg font-semibold mb-3">Active lists</h2>
+        <h2 className="font-display text-lg font-semibold mb-3">{t('shared.activeLists')}</h2>
         {lists.error ? (
           <Failed error={lists.error} onRetry={lists.reload} />
         ) : lists.loading && shared.length === 0 ? (
-          <ListSkeleton rows={2} label="Loading shared lists" />
+          <ListSkeleton rows={2} label={t('shared.loadingLabel')} />
         ) : shared.length > 0 ? (
           <div className="space-y-3">
             {shared.map(list => {
@@ -138,21 +141,21 @@ export function SharedWithMePage() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <h3 className="font-semibold text-sm">{list.name}</h3>
-                            <Badge variant="success">{list.status}</Badge>
+                            <Badge variant="success">{t(`status.${list.status}` as MessageKey)}</Badge>
                             {roles.data?.get(list.id) && (
                               <Badge variant="secondary">
-                                {roles.data.get(list.id)}
+                                {t(`role.${roles.data.get(list.id)}` as MessageKey)}
                               </Badge>
                             )}
                           </div>
                           <p className="text-xs text-muted-foreground">
-                            {purchased}/{count} items
+                            {t('dashboard.progress', { purchased, count })}
                           </p>
                           <div className="mt-2">
                             <Progress value={progress} className="h-1.5" />
                           </div>
                         </div>
-                        <ArrowRight className="w-4 h-4 text-muted-foreground shrink-0" />
+                        <ArrowRight className="w-4 h-4 text-muted-foreground shrink-0 rtl:-scale-x-100" aria-hidden="true" />
                       </div>
                     </CardContent>
                   </Card>
@@ -165,8 +168,8 @@ export function SharedWithMePage() {
             <CardContent className="py-8">
               <EmptyState
                 illustration="shared"
-                title="No shared lists yet"
-                description="Lists other people share with you will appear here."
+                title={t('shared.emptyTitle')}
+                description={t('shared.emptyDesc')}
               />
             </CardContent>
           </Card>
@@ -177,20 +180,21 @@ export function SharedWithMePage() {
 }
 
 export function HistoryPage() {
+  const { t, tp, formatBHD, formatRelativeTime } = useI18n();
   const lists = useAsync(() => listVisibleListsWithTotals(), []);
   const done = (lists.data ?? []).filter(l => l.status === 'completed' || l.status === 'archived');
 
   return (
     <div className="space-y-6 animate-fade-in">
       <header>
-        <h1 className="font-display text-3xl font-semibold tracking-tight">Shopping history</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Your completed and archived shopping lists</p>
+        <h1 className="font-display text-3xl font-semibold tracking-tight">{t('history.title')}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t('history.description')}</p>
       </header>
 
       {lists.error ? (
         <Failed error={lists.error} onRetry={lists.reload} />
       ) : lists.loading && done.length === 0 ? (
-        <ListSkeleton rows={3} label="Loading your history" />
+        <ListSkeleton rows={3} label={t('history.loadingLabel')} />
       ) : done.length > 0 ? (
         <div className="space-y-3">
           {done.map(list => (
@@ -207,16 +211,16 @@ export function HistoryPage() {
                   <div className="flex-1 min-w-0">
                     <h3 className="font-semibold text-sm">{list.name}</h3>
                     <p className="text-xs text-muted-foreground">
-                      {list.item_count ?? 0} items • {list.completed_at
-                        ? `completed ${formatRelativeTime(list.completed_at)}`
+                      {tp('plural.item', list.item_count ?? 0)}{list.completed_at
+                        ? ` • ${t('history.completedOn', { when: formatRelativeTime(list.completed_at) })}`
                         : list.archived_at
-                          ? `archived ${formatRelativeTime(list.archived_at)}`
-                          : 'no date recorded'}
+                          ? ` • ${t('history.archivedOn', { when: formatRelativeTime(list.archived_at) })}`
+                          : ''}
                     </p>
                   </div>
-                  <div className="text-right shrink-0">
+                  <div className="text-end shrink-0">
                     <p className="font-display text-base font-semibold tabular-nums text-success-700">{formatBHD(list.actual_total ?? 0)}</p>
-                    <p className="text-xs text-muted-foreground">actually spent</p>
+                    <p className="text-xs text-muted-foreground">{t('history.spent')}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -228,8 +232,8 @@ export function HistoryPage() {
           <CardContent className="py-8">
             <EmptyState
               illustration="list"
-              title="No shopping history yet"
-              description="Completed lists will be kept here."
+              title={t('history.emptyTitle')}
+              description={t('history.emptyDesc')}
             />
           </CardContent>
         </Card>
