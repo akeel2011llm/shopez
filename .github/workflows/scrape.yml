@@ -47,9 +47,10 @@ permissions:
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    # Generous enough for several sources, short enough that a hung run is
-    # killed and its lease reclaimed rather than burning the free allowance.
-    timeout-minutes: 20
+    # A fully paginated source (MegaMart is about 260 pages) can take most of
+    # an hour. Still short enough that a hung run is killed and its lease
+    # reclaimed rather than burning the free allowance.
+    timeout-minutes: 75
 
     steps:
       - uses: actions/checkout@v4
@@ -60,12 +61,32 @@ jobs:
           cache: npm
 
       - name: Install dependencies
+        # setup-node already restores ~/.npm, so npm ci is a local copy.
         run: npm ci
 
+      - name: Resolve Playwright version
+        id: playwright
+        # The cache key is the installed version: a new Playwright release
+        # needs a new browser build, and nothing else does.
+        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Chromium
+        id: browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
       - name: Install Chromium
-        # Only Chromium, and only its system libraries. Installing every
-        # browser would triple the setup time for no gain.
-        run: npx playwright install --with-deps chromium
+        # Only Chromium. Skipped when the cached download is present; the
+        # system libraries it needs are not part of the cache, so they are
+        # installed either way (a few seconds when already present).
+        run: |
+          if [ "${{ steps.browsers.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
 
       - name: Run one pass
         env:

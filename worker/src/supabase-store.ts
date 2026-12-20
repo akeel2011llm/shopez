@@ -20,8 +20,10 @@ import type {
   ObservationCounts,
   ObservationRow,
   RejectionRow,
+  RunHealthRecord,
   SourceRecord,
 } from './run-job.ts';
+import type { KnownOffer } from './assess.ts';
 
 export interface WorkerEnv {
   supabaseUrl: string;
@@ -91,7 +93,7 @@ export class SupabaseJobStore implements JobStore {
     const { data, error } = await this.client
       .from('product_sources')
       .select(
-        'id, name, adapter_type, is_enabled, deleted_at, config, max_pages, max_products, request_timeout_ms, rate_limit_ms'
+        'id, name, adapter_type, is_enabled, deleted_at, config, max_pages, max_products, request_timeout_ms, rate_limit_ms, total_timeout_ms, last_success_products'
       )
       .eq('id', sourceId)
       .maybeSingle();
@@ -112,8 +114,46 @@ export class SupabaseJobStore implements JobStore {
         ...(typeof data.max_products === 'number' ? { maxProducts: data.max_products } : {}),
         ...(typeof data.request_timeout_ms === 'number' ? { pageTimeoutMs: data.request_timeout_ms } : {}),
         ...(typeof data.rate_limit_ms === 'number' ? { rateLimitMs: data.rate_limit_ms } : {}),
+        // NULL means "scale with the number of listing URLs", decided in run-job.
+        ...(typeof data.total_timeout_ms === 'number' ? { totalTimeoutMs: data.total_timeout_ms } : {}),
       },
+      lastSuccessProducts: typeof data.last_success_products === 'number' ? data.last_success_products : null,
     };
+  }
+
+  async getKnownOffers(sourceId: string): Promise<Map<string, KnownOffer>> {
+    // Paged, because a source can hold more rows than one response returns.
+    const known = new Map<string, KnownOffer>();
+    const pageSize = 1000;
+    for (let from = 0; ; from += pageSize) {
+      const { data, error } = await this.client
+        .from('scraped_offers')
+        .select('source_key, price_fils, last_failure_reason')
+        .eq('source_id', sourceId)
+        .order('source_key')
+        .range(from, from + pageSize - 1);
+      if (error) throw new Error(`scraped_offers: ${error.message}`);
+      for (const row of data ?? []) {
+        known.set(row.source_key as string, {
+          priceFils: typeof row.price_fils === 'number' ? row.price_fils : null,
+          lastFailureReason: (row.last_failure_reason as string | null) ?? null,
+        });
+      }
+      if (!data || data.length < pageSize) break;
+    }
+    return known;
+  }
+
+  async recordHealth(jobId: string, worker: string, health: RunHealthRecord): Promise<void> {
+    const { error } = await this.client.rpc('record_scrape_health', {
+      p_job_id: jobId,
+      p_worker: worker,
+      p_kind: health.kind,
+      p_message: health.message,
+      p_products: health.products,
+      p_complete: health.complete,
+    });
+    if (error) throw new Error(`record_scrape_health: ${error.message}`);
   }
 
   async heartbeat(jobId: string, worker: string, leaseSeconds: number): Promise<void> {

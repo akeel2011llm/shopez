@@ -190,7 +190,27 @@ Handles various formats:
 - Real websites
 - Real database updates
 
+## Run Safety Rules
+
+- **Complete vs partial runs.** A run only ages unseen offers (marks them stale) when it covered every listing URL: no page, product or time bound hit, no failed or blocked page, not cancelled. Otherwise the products seen are recorded, nothing is marked stale, and the reason is logged and shown as a `partial` alert.
+- **Per-listing limits.** `maxPages` and `maxProducts` apply to each listing URL (category), so one category cannot starve the others. Pagination or load-more is followed within each category.
+- **Whole-job timeout.** `product_sources.total_timeout_ms` overrides the deadline; when NULL the worker scales it with the number of listing URLs (migration `008_scrape_health.sql`).
+- **Price sanity check.** A price that jumps or drops by an extreme factor against the last good price is held back and reported, never written. The same figure on a second run is accepted as a real change.
+- **No bot-wall bypass, SSRF guard.** Unchanged: blocked pages are reported, never worked around.
+
+## Required Secrets (fail loudly)
+
+The worker and the GitHub Actions workflow need `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
+- Locally the worker exits with an error naming the missing variable.
+- In GitHub, add them under Settings, Secrets and variables, Actions. The workflow fails with an `::error::` annotation when either is empty.
+- The Vercel app does not need the service-role key. It only needs the public `VITE_SUPABASE_URL` and anon key.
+- Apply `supabase/migrations/008_scrape_health.sql` before the next scrape run.
+
 ## Monitoring
+
+The admin Sources page shows, per source:
+- **Last successful scrape** and a stale badge when it is older than the source's expected interval (a delayed or dropped GitHub cron).
+- **Alerts** when a run read 0 products, far fewer than the last complete run, or only part of the source.
 
 View scraping results:
 - **Admin Panel** → **Scraper Test Console**

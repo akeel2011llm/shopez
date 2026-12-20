@@ -14,8 +14,17 @@ export interface SourcePreset {
   baseUrl: string;
   description: string;
   refreshHours: number;
+  /** Pages read per listing URL (category), following its pagination. */
   maxPages: number;
+  /** Products kept per listing URL, not across the whole source. */
   maxProducts: number;
+  /** Pause between page loads. */
+  rateLimitMs: number;
+  /**
+   * Whole-run deadline. Left out, the worker scales it with the number of
+   * listing URLs, which suits sources that fit on one page per category.
+   */
+  totalTimeoutMs?: number;
   config: Record<string, unknown>;
 }
 
@@ -46,8 +55,14 @@ export const SOURCE_PRESETS: readonly SourcePreset[] = [
     baseUrl: 'https://www.alosraonline.com/',
     description: 'Fruit, vegetables, bakery, drinks, chilled, pantry, frozen, meat and fish.',
     refreshHours: 24,
-    maxPages: 8,
-    maxProducts: 800,
+    // Al Osra loads 12 products at a time as the page scrolls (an Alpine
+    // loadNextPage on scroll, no ?p= links), so there is no next-page link
+    // to follow: the extractor's default scroll-until-it-stops-growing reads
+    // the whole category. The largest category is about 160 products.
+    maxPages: 3,
+    maxProducts: 1000,
+    rateLimitMs: 2000,
+    totalTimeoutMs: 1_200_000,
     config: {
       listingUrls: ALOSRA_CATEGORIES.map((c) => `https://www.alosraonline.com/${c}.html`),
       productSelector: 'form.product-item',
@@ -72,12 +87,20 @@ export const SOURCE_PRESETS: readonly SourcePreset[] = [
     baseUrl: 'https://www.megamart.bh/',
     description: 'Fresh food, drinks, snacks, cooking ingredients, frozen and household.',
     refreshHours: 24,
-    maxPages: 6,
-    maxProducts: 800,
+    // About 99 products per page and 2,000 to 7,500 per category (roughly 25,000
+    // across the six), paged with ?page=N and a ".next a" link. The whole
+    // listing is in the server-rendered HTML, so scrolling is off. The
+    // deadline covers about 260 pages at a few seconds each.
+    maxPages: 80,
+    maxProducts: 8000,
+    rateLimitMs: 1000,
+    totalTimeoutMs: 2_700_000,
     config: {
       listingUrls: MEGAMART_CATEGORIES.map((c) => `https://www.megamart.bh/en/catalogue/category/${c}/`),
       productSelector: '.productBox',
       waitForSelector: '.productBox',
+      nextPageSelector: '.pagination .page-no-bx.next a',
+      scroll: 'off',
       fields: {
         name: { selector: '.excerpt span' },
         price: { selector: '.price .cost' },
